@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>MA Proxy — Эгида (A в щите)</title>
+<desc>Логотип MA Proxy, вариант «Эгида»: буква A в щите на светлой плитке.</desc>
+<defs>
+    <linearGradient id="v1-tile" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#F0F4FE"/>
+      <stop offset="1" stop-color="#DDE6F9"/>
+    </linearGradient>
+    <radialGradient id="v1-glow" cx="0.25" cy="0.15" r="0.9">
+      <stop offset="0" stop-color="#BBD3FF" stop-opacity="0.45"/>
+      <stop offset="0.6" stop-color="#BBD3FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="v1-shield" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0" stop-color="#5B93FF"/>
+      <stop offset="0.45" stop-color="#2C5DF5"/>
+      <stop offset="1" stop-color="#1330B4"/>
+    </linearGradient>
+    <linearGradient id="v1-sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="v1-clip"><path d="M 512 184 C 440 218 356 250 232 268 L 232 520 C 232 668 340 784 512 862 C 684 784 792 668 792 520 L 792 268 C 668 250 584 218 512 184 Z"/></clipPath>
+</defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#v1-tile)"/>
+  <rect width="1024" height="1024" rx="228" fill="url(#v1-glow)"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="222" fill="none" stroke="#B9C8E8" stroke-opacity="0.7" stroke-width="10"/>
+  <g transform="translate(512 525) scale(1.1) translate(-512 -525)">
+    <path d="M 512 184 C 440 218 356 250 232 268 L 232 520 C 232 668 340 784 512 862 C 684 784 792 668 792 520 L 792 268 C 668 250 584 218 512 184 Z" fill="url(#v1-shield)"/>
+    <g clip-path="url(#v1-clip)">
+      <ellipse cx="350" cy="250" rx="380" ry="300" fill="url(#v1-sheen)"/>
+    </g>
+    <path d="M 512 184 C 440 218 356 250 232 268 L 232 520 C 232 668 340 784 512 862 C 684 784 792 668 792 520 L 792 268 C 668 250 584 218 512 184 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="10"/>
+    <g fill="none" stroke="#FFFFFF" stroke-width="80" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 512 300 L 388 716"/>
+      <path d="M 512 300 L 636 716"/>
+      <path d="M 446 596 L 578 596"/>
+    </g>
+  </g>
+</svg>

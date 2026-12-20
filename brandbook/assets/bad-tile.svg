@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>MA Proxy — Поток (градиентная A)</title>
+<desc>Логотип MA Proxy, вариант «Поток»: градиентная буква A с белой перекладиной на тёмной плитке.</desc>
+<defs>
+    <linearGradient id="v3-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B2F76"/>
+      <stop offset="0.5" stop-color="#0B1544"/>
+      <stop offset="1" stop-color="#05091D"/>
+    </linearGradient>
+    <radialGradient id="v3-glow" cx="0.4" cy="0.32" r="0.78">
+      <stop offset="0" stop-color="#2F7BFF" stop-opacity="0.5"/>
+      <stop offset="0.65" stop-color="#2F7BFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="v3-a" gradientUnits="userSpaceOnUse" x1="300" y1="776" x2="724" y2="776">
+      <stop offset="0" stop-color="#2F7BFF"/>
+      <stop offset="0.48" stop-color="#3EDCFF"/>
+      <stop offset="1" stop-color="#9B7BFF"/>
+    </linearGradient>
+</defs>
+  <rect width="1024" height="1024" rx="228" fill="#FF7A1A"/>
+  <rect width="1024" height="1024" rx="228" fill="#FFB347" fill-opacity="0.25"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="222" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="10"/>
+  <g transform="translate(512 512) scale(1.08) translate(-512 -512)">
+    <g fill="none" stroke="url(#v3-a)" stroke-width="102" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 300 776 L 512 246 L 724 776"/>
+    </g>
+    <path d="M 384 600 L 640 600" fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round"/>
+  </g>
+
+</svg>

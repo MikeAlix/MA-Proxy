@@ -1,0 +1,2 @@
+thin_vpn/android/app/libs/hiddify-core.aar filter=lfs diff=lfs merge=lfs -text
+thin_vpn/core/win64/hiddify-core.dll filter=lfs diff=lfs merge=lfs -text

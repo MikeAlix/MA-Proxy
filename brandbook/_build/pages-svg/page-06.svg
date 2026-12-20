@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1350" viewBox="0 0 2400 1350"><defs>
+    <linearGradient id="gMain" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2F7BFF"/>
+      <stop offset="0.48" stop-color="#3EDCFF"/>
+      <stop offset="1" stop-color="#9B7BFF"/>
+    </linearGradient></defs>
+  <rect width="2400" height="1350" fill="#F4F7FF"/>
+  
+  <circle cx="146" cy="143" r="7" fill="url(#gMain)"/>
+  <text x="166" y="151" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#316BFF" letter-spacing="3.5">05 · ТИПОГРАФИКА</text>
+  <text x="140" y="252" font-family="Segoe UI, Arial, sans-serif" font-size="78" font-weight="700" fill="#0C1530">Шрифт как ритм</text>
+  <text x="140" y="306" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="400" fill="#5B6A8A">Bahnschrift держит характер знака. Segoe UI отвечает за ясность текста и интерфейса.</text>
+
+  <rect x="140" y="350" width="1040" height="480" rx="32" fill="#FFFFFF" stroke="#DEE6F4" stroke-width="2"/>
+  <text x="188" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" fill="#5B6A8A" letter-spacing="2">ЛОГОТИП И АКЦЕНТЫ</text>
+  <text x="174" y="650" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-size="200" font-weight="700" fill="#0C1530">Aa</text>
+  <line x1="544" y1="430" x2="544" y2="790" stroke="#E4EAF6" stroke-width="2"/>
+  <text x="586" y="492" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-size="46" font-weight="700" fill="#0C1530">Bahnschrift</text>
+  <text x="586" y="536" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="600" fill="#316BFF">Bold / Regular</text>
+  <text x="586" y="594" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" fill="#5B6A8A">Логотип, латинские акценты, цифры.</text>
+  <text x="586" y="758" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-size="46" font-weight="700" fill="#0C1530">M<tspan fill="#316BFF">A</tspan><tspan font-weight="400" dx="12">Proxy</tspan></text>
+
+  <rect x="1220" y="350" width="1040" height="480" rx="32" fill="#FFFFFF" stroke="#DEE6F4" stroke-width="2"/>
+  <text x="1268" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" fill="#5B6A8A" letter-spacing="2">ТЕКСТ И ИНТЕРФЕЙС</text>
+  <text x="1254" y="650" font-family="Segoe UI, Arial, sans-serif" font-size="200" font-weight="700" fill="#0C1530">Aa</text>
+  <line x1="1624" y1="430" x2="1624" y2="790" stroke="#E4EAF6" stroke-width="2"/>
+  <text x="1664" y="492" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="700" fill="#0C1530">Segoe UI</text>
+  <text x="1664" y="536" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="600" fill="#316BFF">Regular / Semibold / Bold</text>
+  <text x="1664" y="594" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" fill="#5B6A8A">Подписи, описания, интерфейс.</text>
+  <text x="1664" y="758" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="400" fill="#0C1530">Простой клиент для Windows</text>
+
+  <text x="140" y="908" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" fill="#5B6A8A" letter-spacing="2.5">ИЕРАРХИЯ</text>
+  <line x1="140" y1="932" x2="646" y2="932" stroke="#D8E0F0" stroke-width="2"/>
+  <line x1="678" y1="932" x2="1184" y2="932" stroke="#D8E0F0" stroke-width="2"/>
+  <line x1="1216" y1="932" x2="1722" y2="932" stroke="#D8E0F0" stroke-width="2"/>
+  <line x1="1754" y1="932" x2="2260" y2="932" stroke="#D8E0F0" stroke-width="2"/>
+
+  <text x="140" y="1020" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-size="62" font-weight="700" fill="#0C1530">M<tspan fill="#316BFF">A</tspan><tspan font-weight="400" dx="18">Proxy</tspan></text>
+  <text x="140" y="1072" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#5B6A8A">Display · Bahnschrift Bold</text>
+  <text x="140" y="1108" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5">64 / 72 px</text>
+
+  <text x="678" y="1020" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="600" fill="#0C1530">Простой клиент</text>
+  <text x="678" y="1072" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#5B6A8A">H1 · Segoe UI Semibold</text>
+  <text x="678" y="1108" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5">40 / 48 px</text>
+
+  <text x="1216" y="1020" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="400" fill="#0C1530">Текст для описаний</text>
+  <text x="1216" y="1072" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#5B6A8A">Body · Segoe UI Regular</text>
+  <text x="1216" y="1108" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5">20 / 30 px</text>
+
+  <text x="1754" y="1020" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" fill="#0C1530" letter-spacing="3">MAX ANONIM PROXY</text>
+  <text x="1754" y="1072" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#5B6A8A">Caption · uppercase</text>
+  <text x="1754" y="1108" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5">14 / 20 px</text>
+
+  <text x="140" y="1184" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" fill="#5B6A8A">Не более двух шрифтов в одном макете. Акцент — цветом, а не дополнительными начертаниями.</text>
+  
+  <line x1="140" y1="1276" x2="2260" y2="1276" stroke="#D8E0F0" stroke-width="2"/>
+  <text x="140" y="1312" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#6A7794">MA Proxy — мини-бренд-бук · v1.0</text>
+  <text x="2260" y="1312" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#6A7794" text-anchor="end">06 / 08</text></svg>

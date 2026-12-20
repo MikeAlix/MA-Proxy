@@ -1,0 +1,38 @@
+# Local signing material and credentials
+thin_vpn/android/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/*.pem
+**/*.key
+
+# Flutter/Dart build and tool state
+thin_vpn/.dart_tool/
+thin_vpn/.flutter-plugins-dependencies
+thin_vpn/.pub/
+thin_vpn/build/
+thin_vpn/android/build/
+thin_vpn/android/app/build/
+thin_vpn/coverage/
+thin_vpn/android/.gradle/
+thin_vpn/android/.kotlin/
+thin_vpn/android/local.properties
+thin_vpn/windows/flutter/ephemeral/
+thin_vpn/windows/flutter/generated_plugin_registrant.cc
+thin_vpn/windows/flutter/generated_plugin_registrant.h
+thin_vpn/windows/flutter/generated_plugins.cmake
+
+# Release binaries are generated; keep release notes/checksums in Git.
+dist/*
+!dist/README.md
+!dist/RELEASE-*.md
+!dist/SHA256SUMS.txt
+!dist/install-android.bat
+
+# IDE and OS noise
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+.DS_Store

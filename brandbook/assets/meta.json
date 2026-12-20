@@ -1,0 +1,62 @@
+{
+  "bad-flat.png": {
+    "width": 512,
+    "height": 512
+  },
+  "bad-stretch.png": {
+    "width": 631,
+    "height": 508
+  },
+  "bad-tile.png": {
+    "width": 512,
+    "height": 512
+  },
+  "icon-128.png": {
+    "width": 128,
+    "height": 128
+  },
+  "icon-16.png": {
+    "width": 16,
+    "height": 16
+  },
+  "icon-24.png": {
+    "width": 24,
+    "height": 24
+  },
+  "icon-256.png": {
+    "width": 256,
+    "height": 256
+  },
+  "icon-32.png": {
+    "width": 32,
+    "height": 32
+  },
+  "icon-48.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icon-512.png": {
+    "width": 512,
+    "height": 512
+  },
+  "icon-64.png": {
+    "width": 64,
+    "height": 64
+  },
+  "lockup-dark-transparent.png": {
+    "width": 1280,
+    "height": 440
+  },
+  "lockup-dark-trim.png": {
+    "width": 1173,
+    "height": 300
+  },
+  "lockup-light-trim.png": {
+    "width": 1173,
+    "height": 300
+  },
+  "lockup-light.png": {
+    "width": 1280,
+    "height": 440
+  }
+}

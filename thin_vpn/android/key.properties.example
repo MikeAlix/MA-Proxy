@@ -1,0 +1,6 @@
+# Copy to key.properties (same directory) for local release builds.
+# Never commit key.properties or the keystore it references.
+storePassword=replace-with-a-strong-store-password
+keyPassword=replace-with-a-strong-key-password
+keyAlias=maproxy
+storeFile=maproxy-release.jks

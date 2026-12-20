@@ -1,0 +1,1682 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import 'android/android_core_engine.dart';
+import 'android/android_bridge.dart';
+import 'app_paths.dart';
+import 'core_engine.dart';
+import 'hiddify/generated/v2/hcore/hcore.pb.dart';
+import 'hiddify_settings.dart';
+import 'l10n.dart';
+import 'models.dart';
+import 'profile_store.dart';
+import 'windows_autostart.dart';
+import 'windows_elevation.dart';
+
+enum VpnStatus { disconnected, connecting, connected, disconnecting, error }
+
+class _StartWaiter {
+  _StartWaiter(this.l);
+
+  final L l;
+  final completer = Completer<void>();
+  bool starting = false;
+  bool done = false;
+
+  void onStatus(CoreInfoResponse status) {
+    if (done) return;
+    switch (status.coreState) {
+      case CoreStates.STARTING:
+        starting = true;
+      case CoreStates.STARTED:
+      case CoreStates.WAITING:
+      case CoreStates.NO_AVAILABLE_PROXIES:
+      case CoreStates.HOT_RELOADING:
+        _completeSuccess();
+      case CoreStates.STOPPED:
+        if (starting) {
+          _completeError(
+            CoreException(
+              l.errorConnectFailed,
+              status.message.isEmpty ? null : status.message,
+            ),
+          );
+        }
+      case CoreStates.STOPPING:
+        break;
+      default:
+        break;
+    }
+  }
+
+  void _completeSuccess() {
+    if (done) return;
+    done = true;
+    completer.complete();
+  }
+
+  void _completeError(Object error) {
+    if (done) return;
+    done = true;
+    completer.completeError(error);
+  }
+
+  void fail(CoreException error) {
+    if (!done) _completeError(error);
+  }
+}
+
+class AppController extends ChangeNotifier {
+  AppController(this.paths, {this.headlessSession = false})
+      : store = ProfileStore(paths.profilesFile) {
+    // Windows/Linux/macOS: the engine is a separate core process.
+    // Android: one in-process Hiddify core behind the same CoreEngine surface,
+    // with the foreground VpnService supplying the TUN.
+    final locale = () => L(languageFromCode(settings.language));
+    engine = Platform.isAndroid
+        ? AndroidCoreEngine(paths, l10n: locale)
+        : CoreEngine(paths, l10n: locale);
+  }
+
+  final AppPaths paths;
+  /// True for the headless Always-on VPN session started by the system (no UI).
+  /// Such a session must never tear down a working tunnel just because an
+  /// auto-update changed server nodes: restarting a foreground service from
+  /// the background is restricted on Android 12+, so the new nodes simply
+  /// apply on the next normal reconnect.
+  final bool headlessSession;
+  late final CoreEngine engine;
+  final ProfileStore store;
+
+  /// Whether MA Proxy runs on Android (native VPN service, package allowlist,
+  /// battery exemption, no tray/autostart/window management).
+  bool get isAndroid => Platform.isAndroid;
+
+  AppSettings settings = AppSettings();
+  VpnStatus status = VpnStatus.disconnected;
+  CoreStates coreState = CoreStates.STOPPED;
+  CoreStates _previousCoreState = CoreStates.STOPPED;
+  String? lastError;
+  String? autostartError;
+
+  List<VpnNode> nodes = [];
+  final Map<String, VpnNode> _nodeByTag = {};
+  final Map<String, int> _delays = {};
+  final Map<String, String> _typeLabels = {};
+  final Map<String, OutboundGroup> _groups = {};
+
+  bool autoMode = true;
+  String? manualNodeTag;
+  bool noAvailableProxies = false;
+  /// Traffic snapshot shown in the UI.  Updated every two seconds (and once
+  /// shortly after connecting) together with [downlinkSpeed] and
+  /// [uplinkSpeed], so the numbers are fresh but still calm.
+  SystemInfo? systemInfo;
+  /// Smoothed channel speed in bytes per second (exponential average of the
+  /// last 2-second core byte-counter deltas).
+  int downlinkSpeed = 0;
+  int uplinkSpeed = 0;
+  /// Android background-reliability state (always "ready" on other platforms).
+  bool androidBatteryExempt = true;
+  bool androidNotificationsEnabled = true;
+  /// Android system Always-on VPN: the OS can (re)start MA Proxy's service;
+  /// the app starts a headless session and connects automatically.
+  bool androidAlwaysOnVpn = false;
+  bool get androidBackgroundReady =>
+      !Platform.isAndroid || (androidBatteryExempt && androidNotificationsEnabled);
+  static const _trafficInterval = Duration(seconds: 2);
+  static const _trafficFirstSnapshotDelay = Duration(milliseconds: 1200);
+  bool isTestingPings = false;
+  bool _autoUpdateRunning = false;
+  DateTime? _lastAutoUpdateCheckAt;
+  String? _autoUpdateError;
+  bool _healthCheckRunning = false;
+  bool _recovering = false;
+  bool _recoveryScheduled = false;
+  SystemInfo? _latestSystemInfo;
+  int? _snapshotDown;
+  int? _snapshotUp;
+  DateTime? _snapshotAt;
+  bool _settingsDirty = true;
+  bool _initialized = false;
+
+  StreamSubscription<CoreInfoResponse>? _statusSub;
+  StreamSubscription<OutboundGroupList>? _groupsSub;
+  StreamSubscription<OutboundGroupList>? _mainGroupsSub;
+  StreamSubscription<SystemInfo>? _systemSub;
+  final List<_StartWaiter> _startWaiters = [];
+  Future<void> _lifecycle = Future<void>.value();
+  Timer? _trafficTimer;
+  Timer? _trafficFirstTimer;
+  Timer? _watchdogTimer;
+  Timer? _pingStateTimer;
+  Timer? _autoUpdateTimer;
+  Timer? _autoUpdateStartupTimer;
+  Timer? _idleShutdownTimer;
+  Timer? _autoUpdateImmediateTimer;
+
+  L get _l => L(languageFromCode(settings.language));
+
+  // -------------------------------------------------------------------------
+  // Subscription auto-update visibility
+
+  /// True while a periodic or manual URL-subscription refresh is running.
+  bool get autoUpdateRunning => _autoUpdateRunning;
+
+  /// When the last auto/manual check finished in this session (null before).
+  DateTime? get lastAutoUpdateCheckAt => _lastAutoUpdateCheckAt;
+
+  /// Message of the last failed URL refresh (null when the last check was
+  /// clean or did not run).
+  String? get autoUpdateError => _autoUpdateError;
+
+  bool get hasUrlSubscriptions =>
+      store.profiles.any((profile) => (profile.url?.trim() ?? '').isNotEmpty);
+
+  /// Persisted `updatedAt` of the most recently refreshed URL subscription
+  /// (survives restarts, so Settings can show "обновлено 05:23").
+  DateTime? get lastSubscriptionUpdateAt {
+    DateTime? latest;
+    for (final profile in store.profiles) {
+      if ((profile.url?.trim() ?? '').isEmpty) continue;
+      final at = profile.updatedAt;
+      if (at != null && (latest == null || at.isAfter(latest))) {
+        latest = at;
+      }
+    }
+    return latest;
+  }
+
+  /// Manual "Проверить сейчас": refresh every URL subscription, even if its
+  /// interval has not elapsed yet.
+  Future<void> checkSubscriptionsNow() async {
+    if (_autoUpdateRunning || isBusy || _recovering) return;
+    await _autoUpdateTick(checkStale: false);
+  }
+
+  /// Serializes connect/disconnect/recovery/settings-reconnect work so two
+  /// lifecycle operations can never fight over the core process.
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _lifecycle = _lifecycle.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> init() async {
+    if (_initialized) return;
+    _initialized = true;
+    await _loadSettings();
+    autoMode = settings.autoSelect;
+    await store.load();
+    _rebuildNodes();
+    engine.onExit.listen((_) => _onEngineExit());
+    // The environment hook lets integration checks drive the controller
+    // without touching the real scheduled task.
+    if (Platform.environment['MA_PROXY_NO_AUTOSTART'] != '1') {
+      unawaited(_applyAutostart());
+    }
+    _restartAutoUpdateTimer();
+    _autoUpdateStartupTimer = Timer(const Duration(seconds: 6), () {
+      if (settings.autoUpdateMinutes > 0) {
+        unawaited(_autoUpdateTick(checkStale: true));
+      }
+    });
+    if (Platform.isAndroid) {
+      await refreshAndroidPermissions();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadSettings() async {
+    if (!await paths.settingsFile.exists()) return;
+    try {
+      final decoded = jsonDecode(await paths.settingsFile.readAsString());
+      if (decoded is Map) {
+        settings = AppSettings.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {
+      settings = AppSettings();
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    await paths.settingsFile.parent.create(recursive: true);
+    await paths.settingsFile.writeAsString(jsonEncode(settings.toJson()), flush: true);
+  }
+
+  Future<void> _applyAutostart() async {
+    final l = _l;
+    if (Platform.isAndroid) {
+      // No boot receiver/autostart on Android in this build: the VPN service is
+      // started when the user connects, and the foreground service + battery
+      // exemption keep it alive in the background. Never touch Windows autostart.
+      autostartError = null;
+      return;
+    }
+    if (!WindowsElevation.hasSufficientIntegrity()) {
+      // A processed launched with a restricted token (for example from a
+      // sandboxed folder) cannot open TUN nor write the autostart task.  Ask
+      // Windows to run the task command elevated would point autostart at that
+      // restricted copy, so just explain the situation instead.
+      autostartError = l.autostartAccessDenied;
+      notifyListeners();
+      return;
+    }
+    try {
+      final ok = await WindowsAutostart.apply(
+        settings.autoStart,
+        Platform.resolvedExecutable,
+      );
+      final detail = WindowsAutostart.lastError;
+      if (ok) {
+        autostartError = null;
+      } else if (WindowsAutostart.lastFailure == AutostartFailure.accessDenied) {
+        autostartError = l.autostartAccessDenied;
+      } else if (detail == null || detail.isEmpty) {
+        autostartError = l.autostartFailed;
+      } else {
+        autostartError = l.autostartFailedWithDetail(detail);
+      }
+      notifyListeners();
+    } catch (error) {
+      autostartError = l.autostartErrorWith('$error');
+      notifyListeners();
+    }
+  }
+
+  List<VpnProfile> get activeProfiles =>
+      store.profiles.where((profile) => profile.active).toList();
+
+  List<String> get protocols {
+    final set = <String>{};
+    for (final node in nodes) {
+      set.add(node.protocol);
+    }
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  bool get isConnected => status == VpnStatus.connected;
+  bool get isBusy => status == VpnStatus.connecting || status == VpnStatus.disconnecting;
+
+  VpnNode? get automaticBestNode => _nodeByTag[_autoBestTag()];
+  VpnNode? get manualNode => _nodeByTag[manualNodeTag];
+  VpnNode? get displayedNode => autoMode ? automaticBestNode : manualNode;
+  String? _autoBestTag() {
+    final lowest = _groups['lowest'];
+    if (lowest != null && lowest.selected.isNotEmpty) return lowest.selected;
+    final balance = _groups['balance'];
+    if (balance != null && balance.selected.isNotEmpty) return balance.selected;
+    final select = _groups['select'];
+    final selected = select?.selected;
+    if (selected != null && selected.isNotEmpty && selected != 'lowest' && selected != 'balance') {
+      return selected;
+    }
+    return null;
+  }
+
+  int? delayFor(String tag) {
+    final value = _delays[tag];
+    if (value == null || value <= 0 || value >= 60000) return null;
+    return value;
+  }
+
+  String? typeLabelFor(String tag) => _typeLabels[tag];
+
+  Future<void> _ensureEngine() async {
+    await engine.ensureStarted();
+    if (_statusSub == null) {
+      _statusSub = engine.watchCoreInfo().listen(
+        _onCoreInfo,
+        onError: (Object error, StackTrace stack) => _onStatusStreamError(error),
+        cancelOnError: false,
+      );
+    }
+  }
+
+  void _onStatusStreamError(Object error) {
+    if (status == VpnStatus.connected) {
+      _scheduleRecovery(_l.errorCoreLost);
+    } else if (status == VpnStatus.connecting) {
+      _failStartWaiters(CoreException(_l.errorCoreLost, '$error'));
+    }
+  }
+
+  void _failStartWaiters(CoreException error) {
+    for (final waiter in List.of(_startWaiters)) {
+      waiter.fail(error);
+    }
+  }
+
+  Future<void> _ensureSettingsApplied() async {
+    if (!_settingsDirty) return;
+    final current = engine;
+    if (current is AndroidCoreEngine) {
+      // Per-app allowlist (packages) + notification language go to the native
+      // bridge; the core JSON below carries the region/DNS policy only.
+      await current.configureAndroid(
+        perAppEnabled: settings.perAppEnabled,
+        perAppMode: 'include',
+        perAppPackages: settings.perAppPackages,
+        language: settings.language,
+      );
+    }
+    await engine.applySettings(buildHiddifySettingsJson(settings));
+    _settingsDirty = false;
+  }
+
+  Future<void> _startAndWait(String config, String name) async {
+    final waiter = _StartWaiter(_l);
+    _startWaiters.add(waiter);
+    try {
+      final response = await engine.start(config, name);
+      final type = response.messageType;
+      if (type != MessageType.EMPTY && type != MessageType.ALREADY_STARTED) {
+        throw CoreException(
+          _l.errorStartVpn,
+          response.message.isEmpty ? type.name : response.message,
+        );
+      }
+      if (!waiter.done && _isRunningState(coreState)) {
+        waiter._completeSuccess();
+      }
+      await waiter.completer.future.timeout(const Duration(seconds: 45));
+    } finally {
+      _startWaiters.remove(waiter);
+    }
+  }
+
+  bool _isRunningState(CoreStates state) =>
+      state == CoreStates.STARTED ||
+      state == CoreStates.WAITING ||
+      state == CoreStates.NO_AVAILABLE_PROXIES ||
+      state == CoreStates.HOT_RELOADING;
+
+  Future<void> connect() => _enqueue(() => _connect());
+
+  Future<void> _connect({bool force = false}) async {
+    if (!force && (status == VpnStatus.connected || status == VpnStatus.connecting)) {
+      return;
+    }
+    if (activeProfiles.isEmpty) {
+      status = VpnStatus.disconnected;
+      notifyListeners();
+      throw CoreException(_l.errorNoActiveProfiles);
+    }
+    final active = activeProfiles;
+    final hasNodes = active.any(
+      (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+    );
+    if (!hasNodes) {
+      status = VpnStatus.disconnected;
+      notifyListeners();
+      throw CoreException(_l.errorNoServersInActive);
+    }
+    status = VpnStatus.connecting;
+    lastError = null;
+    noAvailableProxies = false;
+    _clearTraffic();
+    notifyListeners();
+    try {
+      // A previous attempt, an interrupted stop or an orphaned core must
+      // never be reused: every connection starts with a fresh core process.
+      // This prevents "the core can be started only once it is stopped" and
+      // removes any stale TUN left behind by a failed attempt.
+      if (engine.hasProcess || engine.isStarted) {
+        await _shutdownCore();
+        status = VpnStatus.connecting;
+        notifyListeners();
+      }
+      await _ensureEngine();
+      await _ensureSettingsApplied();
+      final config = buildMergedProfileConfig(active);
+      final name = active.length == 1 ? active.first.name : _l.allSubscriptions;
+      await _startAndWait(config, name);
+      if (status == VpnStatus.error) {
+        throw CoreException(lastError ?? _l.errorConnectFailed);
+      }
+      status = VpnStatus.connected;
+      await _applyInitialSelection();
+      _ensureRuntimeListeners();
+      _startTrafficTimer();
+      _startWatchdog();
+      if (Platform.isAndroid) {
+        unawaited(AndroidBridge.setDesiredConnected(true));
+      }
+      notifyListeners();
+    } catch (error) {
+      final exception = error is CoreException
+          ? error
+          : CoreException(_l.errorConnectFailed, '$error');
+      // Tear the core down on every failed start: leaving it running would
+      // keep TUN up while the UI says "error", blackholing traffic and
+      // making the next start fail with "core can be started only once...".
+      await _shutdownCore();
+      status = VpnStatus.error;
+      lastError = _isPrivilegeError(exception.detail)
+          ? _l.errorNeedAdmin
+          : exception.message +
+              (exception.detail == null || exception.detail!.isEmpty
+                  ? ''
+                  : ': ${exception.detail}');
+      noAvailableProxies = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> disconnect() => _enqueue(_disconnectInternal);
+
+  Future<void> _disconnectInternal() async {
+    if (Platform.isAndroid) {
+      unawaited(AndroidBridge.setDesiredConnected(false));
+    }
+    if (status == VpnStatus.disconnected && !engine.hasProcess) {
+      lastError = null;
+      return;
+    }
+    if (status != VpnStatus.error) {
+      status = VpnStatus.disconnecting;
+      notifyListeners();
+    }
+    // Fully stop the core process (not just the tunnel) so TUN/routes are
+    // removed reliably even when an outbound is slow to close, and so the
+    // idle app does not keep the core's memory around.
+    await _shutdownCore();
+    status = VpnStatus.disconnected;
+    lastError = null;
+    notifyListeners();
+  }
+
+  /// Reads the Android permissions that decide whether the OS (especially
+  /// realme UI / ColorOS) keeps the foreground VPN service alive.
+  Future<void> refreshAndroidPermissions() async {
+    if (!Platform.isAndroid) return;
+    final battery = await AndroidBridge.isIgnoringBatteryOptimizations();
+    final notifications = await AndroidBridge.areNotificationsEnabled();
+    final alwaysOn = await AndroidBridge.isAlwaysOnVpnEnabled();
+    if (battery == androidBatteryExempt &&
+        notifications == androidNotificationsEnabled &&
+        alwaysOn == androidAlwaysOnVpn) {
+      return;
+    }
+    androidBatteryExempt = battery;
+    androidNotificationsEnabled = notifications;
+    androidAlwaysOnVpn = alwaysOn;
+    notifyListeners();
+  }
+
+  /// Re-attaches to a VPN/core that is still running when the Flutter engine
+  /// was recreated (activity destroyed while the foreground service kept the
+  /// tunnel up).  Returns true when the existing connection was adopted.
+  Future<bool> tryAdoptRunningVpn() async {
+    if (!Platform.isAndroid || engine is! AndroidCoreEngine) return false;
+    final attached = await (engine as AndroidCoreEngine).attachIfRunning();
+    if (!attached) return false;
+    status = VpnStatus.connected;
+    lastError = null;
+    noAvailableProxies = false;
+    coreState = CoreStates.STARTED;
+    _previousCoreState = CoreStates.STARTED;
+    _clearTraffic();
+    _ensureRuntimeListeners();
+    _startTrafficTimer();
+    _startWatchdog();
+    unawaited(AndroidBridge.setDesiredConnected(true));
+    notifyListeners();
+    return true;
+  }
+
+  /// Called when the Android activity returns to the foreground.  Refreshes
+  /// the permission banner and, if the user still wants the VPN but the OS
+  /// dropped the foreground service while the app was in the background,
+  /// brings it back automatically.
+  Future<void> handleAndroidResume() async {
+    if (!Platform.isAndroid) return;
+    await refreshAndroidPermissions();
+    if (isBusy || _recovering || _recoveryScheduled) return;
+    if (status != VpnStatus.disconnected) return;
+    final desired = await AndroidBridge.getDesiredConnected();
+    if (!desired && !androidAlwaysOnVpn) return;
+    final hasNodes = activeProfiles.any(
+      (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+    );
+    if (!hasNodes) return;
+    try {
+      await connect();
+    } catch (_) {
+      // Keep the error state; the user can retry or check the setup banner.
+    }
+  }
+
+  /// Stops the core process and clears all runtime state.  Safe to call at
+  /// any time; never throws.
+  Future<void> _shutdownCore() async {
+    _stopWatchdog();
+    _stopTrafficTimer();
+    _idleShutdownTimer?.cancel();
+    _idleShutdownTimer = null;
+    _pingStateTimer?.cancel();
+    _pingStateTimer = null;
+    isTestingPings = false;
+    _cancelRuntimeListeners();
+    final statusSub = _statusSub;
+    _statusSub = null;
+    try {
+      await statusSub?.cancel();
+    } catch (_) {}
+    try {
+      await engine.shutdown();
+    } catch (_) {}
+    coreState = CoreStates.STOPPED;
+    _previousCoreState = CoreStates.STOPPED;
+    _settingsDirty = true;
+    noAvailableProxies = false;
+    systemInfo = null;
+    _clearTraffic();
+    _groups.clear();
+    _delays.clear();
+    _typeLabels.clear();
+  }
+
+  Future<void> toggleConnection() async {
+    if (isBusy) return;
+    if (status == VpnStatus.connected) {
+      await disconnect();
+    } else {
+      await connect();
+    }
+  }
+
+  Future<void> _reconnectIfConnected() async {
+    if (status == VpnStatus.connecting || status == VpnStatus.disconnecting) {
+      return;
+    }
+    if (status == VpnStatus.error) {
+      if (engine.hasProcess) {
+        await _enqueue(() async {
+          if (status != VpnStatus.error) return;
+          await _shutdownCore();
+          notifyListeners();
+        });
+      }
+      return;
+    }
+    if (status != VpnStatus.connected) return;
+    final shouldReconnect = activeProfiles.any(
+      (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+    );
+    await _enqueue(() async {
+      if (status != VpnStatus.connected) return;
+      await _disconnectInternal();
+      if (shouldReconnect) {
+        try {
+          await _connect();
+        } catch (_) {
+          // _connect stored the error and already stopped the core.
+        }
+      }
+    });
+  }
+
+  void _onCoreInfo(CoreInfoResponse info) {
+    final previousState = _previousCoreState;
+    _previousCoreState = info.coreState;
+    coreState = info.coreState;
+    // Core state only drives the UI state machine while a real connection is
+    // in progress.  When the core runs only to parse/fetch for an import or
+    // the hourly subscription check, its STARTING/STOPPED events must not
+    // flip the UI to "connecting".
+    if (status == VpnStatus.connecting ||
+        status == VpnStatus.connected ||
+        status == VpnStatus.disconnecting) {
+      switch (info.coreState) {
+        case CoreStates.STARTING:
+          if (status != VpnStatus.connected && status != VpnStatus.disconnecting) {
+            status = VpnStatus.connecting;
+          }
+        case CoreStates.STARTED:
+        case CoreStates.WAITING:
+        case CoreStates.NO_AVAILABLE_PROXIES:
+        case CoreStates.HOT_RELOADING:
+          if (status != VpnStatus.connected && status != VpnStatus.disconnecting) {
+            status = VpnStatus.connected;
+            lastError = null;
+          }
+          noAvailableProxies = info.coreState == CoreStates.NO_AVAILABLE_PROXIES &&
+              status == VpnStatus.connected;
+          if (status == VpnStatus.connected) _ensureRuntimeListeners();
+        case CoreStates.STOPPING:
+          if (status == VpnStatus.connected) {
+            status = VpnStatus.connecting;
+            _scheduleRecovery(_l.errorCoreStopped);
+          }
+        case CoreStates.STOPPED:
+          noAvailableProxies = false;
+          if (status == VpnStatus.connected) {
+            status = VpnStatus.connecting;
+            lastError = null;
+            _scheduleRecovery(_l.errorCoreStopped);
+          } else if (status == VpnStatus.connecting &&
+              previousState == CoreStates.STARTING) {
+            // The start waiter receives the core's message; _connect() then
+            // moves to the error state and tears the core down.
+          } else if (status != VpnStatus.error && status != VpnStatus.connecting) {
+            status = VpnStatus.disconnected;
+          }
+          _cancelRuntimeListeners();
+        default:
+          break;
+      }
+    }
+
+    for (final waiter in List.of(_startWaiters)) {
+      waiter.onStatus(info);
+    }
+    notifyListeners();
+  }
+
+  void _onEngineExit() {
+    final statusSub = _statusSub;
+    _statusSub = null;
+    unawaited(statusSub?.cancel());
+    _stopWatchdog();
+    _stopTrafficTimer();
+    _cancelRuntimeListeners();
+    coreState = CoreStates.STOPPED;
+    _previousCoreState = CoreStates.STOPPED;
+    _settingsDirty = true;
+    noAvailableProxies = false;
+    systemInfo = null;
+    _clearTraffic();
+    _groups.clear();
+    _delays.clear();
+    _typeLabels.clear();
+    final wasConnected = status == VpnStatus.connected;
+    final wasConnecting = status == VpnStatus.connecting;
+    if (wasConnecting) {
+      _failStartWaiters(CoreException(_l.errorCoreProcessExited));
+    }
+    if (wasConnected) {
+      // Unexpected exit (driver/network reset, sleep, external kill):
+      // recover with a fresh core instead of leaving stale routes behind.
+      status = VpnStatus.connecting;
+      lastError = null;
+      _scheduleRecovery(_l.errorCoreProcessExited);
+    } else if (status != VpnStatus.error &&
+        status != VpnStatus.connecting &&
+        status != VpnStatus.disconnecting) {
+      status = VpnStatus.disconnected;
+    }
+    notifyListeners();
+  }
+
+  void _ensureRuntimeListeners() {
+    if (_groupsSub == null) {
+      _groupsSub = engine.watchGroups().listen(
+        _onGroupList,
+        onError: (Object _, StackTrace __) {},
+      );
+    }
+    if (_mainGroupsSub == null) {
+      _mainGroupsSub = engine.watchMainGroups().listen(
+        _onGroupList,
+        onError: (Object _, StackTrace __) {},
+      );
+    }
+    if (_systemSub == null) {
+      _systemSub = engine.watchSystemInfo().listen(
+        _onSystemInfo,
+        onError: (Object _, StackTrace __) {},
+      );
+    }
+  }
+
+  /// The core reports cumulative byte counters once a second.  Every two
+  /// seconds the controller turns the byte delta into a channel speed
+  /// (bytes/second over the real elapsed time), eases it with an exponential
+  /// average (65 % new / 35 % previous) and publishes the speed together with
+  /// the exact totals.  This keeps the readout responsive and normalised to
+  /// the real channel load (a 2 Mbit/s stream reads ~250 KB/s) while avoiding
+  /// the per-event jitter of the raw counters.  A first snapshot 1.2 s after
+  /// connecting avoids an empty card.
+  void _onSystemInfo(SystemInfo info) {
+    _latestSystemInfo = info;
+    if (_snapshotAt == null) {
+      _snapshotDown = info.downlinkTotal.toInt();
+      _snapshotUp = info.uplinkTotal.toInt();
+      _snapshotAt = DateTime.now();
+    }
+    // If the stream only starts after the first scheduled snapshot, take a
+    // prompt snapshot once the baseline is available.
+    if (systemInfo == null &&
+        status == VpnStatus.connected &&
+        _trafficTimer != null &&
+        _trafficFirstTimer == null) {
+      _trafficFirstTimer = Timer(const Duration(milliseconds: 700), () {
+        _trafficFirstTimer = null;
+        _takeTrafficSnapshot();
+      });
+    }
+  }
+
+  void _startTrafficTimer() {
+    _stopTrafficTimer();
+    _trafficFirstTimer = Timer(_trafficFirstSnapshotDelay, () {
+      _trafficFirstTimer = null;
+      _takeTrafficSnapshot();
+    });
+    _trafficTimer = Timer.periodic(
+      _trafficInterval,
+      (_) => _takeTrafficSnapshot(),
+    );
+  }
+
+  void _stopTrafficTimer() {
+    _trafficFirstTimer?.cancel();
+    _trafficFirstTimer = null;
+    _trafficTimer?.cancel();
+    _trafficTimer = null;
+  }
+
+  void _takeTrafficSnapshot() {
+    if (status != VpnStatus.connected) return;
+    final info = _latestSystemInfo;
+    if (info == null) return;
+    final now = DateTime.now();
+    final down = info.downlinkTotal.toInt();
+    final up = info.uplinkTotal.toInt();
+    final lastAt = _snapshotAt;
+    final lastDown = _snapshotDown;
+    final lastUp = _snapshotUp;
+    if (lastAt != null && lastDown != null && lastUp != null) {
+      final elapsedMs = now.difference(lastAt).inMilliseconds;
+      if (elapsedMs >= 300) {
+        final downDelta = down - lastDown;
+        final upDelta = up - lastUp;
+        final rawDown = (downDelta > 0 ? downDelta * 1000 / elapsedMs : 0.0);
+        final rawUp = (upDelta > 0 ? upDelta * 1000 / elapsedMs : 0.0);
+        if (systemInfo == null) {
+          // First snapshot right after connecting: show the measured value
+          // directly instead of easing up from zero.
+          downlinkSpeed = rawDown.round();
+          uplinkSpeed = rawUp.round();
+        } else {
+          downlinkSpeed = (downlinkSpeed * 0.35 + rawDown * 0.65).round();
+          uplinkSpeed = (uplinkSpeed * 0.35 + rawUp * 0.65).round();
+        }
+      }
+    }
+    systemInfo = info;
+    _snapshotDown = down;
+    _snapshotUp = up;
+    _snapshotAt = now;
+    notifyListeners();
+  }
+
+  void _clearTraffic() {
+    downlinkSpeed = 0;
+    uplinkSpeed = 0;
+    systemInfo = null;
+    _latestSystemInfo = null;
+    _snapshotDown = null;
+    _snapshotUp = null;
+    _snapshotAt = null;
+  }
+
+  void _startWatchdog() {
+    _stopWatchdog();
+    _watchdogTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (status == VpnStatus.connected) unawaited(_runHealthCheck());
+    });
+  }
+
+  void _stopWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+  }
+
+  Future<void> _runHealthCheck() async {
+    if (_healthCheckRunning) return;
+    _healthCheckRunning = true;
+    try {
+      if (status != VpnStatus.connected) return;
+      final ok = await engine.ping(timeout: const Duration(seconds: 6));
+      if (!ok && status == VpnStatus.connected) {
+        _scheduleRecovery(_l.errorCoreLost);
+      }
+    } finally {
+      _healthCheckRunning = false;
+    }
+  }
+
+  /// Recover after an unexpected core exit, a failed health check or a
+  /// system resume.  Always serialized with user connect/disconnect actions.
+  void _scheduleRecovery(String message) {
+    if (_recovering || _recoveryScheduled) return;
+    _recoveryScheduled = true;
+    unawaited(_enqueue(() async {
+      if (_recovering) {
+        _recoveryScheduled = false;
+        return;
+      }
+      _recovering = true;
+      try {
+        if (status == VpnStatus.disconnected && !engine.hasProcess) return;
+        await _shutdownCore();
+        if (status == VpnStatus.disconnected) return;
+        status = VpnStatus.connecting;
+        lastError = null;
+        notifyListeners();
+        await _recoverConnect(message, initialDelay: const Duration(milliseconds: 800));
+      } finally {
+        _recovering = false;
+        _recoveryScheduled = false;
+      }
+    }));
+  }
+
+  Future<void> _recoverConnect(
+    String failureMessage, {
+    Duration initialDelay = Duration.zero,
+  }) async {
+    if (!activeProfiles.any(
+      (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+    )) {
+      await _shutdownCore();
+      status = VpnStatus.error;
+      lastError = _l.errorNoServersInActive;
+      notifyListeners();
+      return;
+    }
+    if (initialDelay > Duration.zero) {
+      await Future<void>.delayed(initialDelay);
+    }
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(milliseconds: 1200 * attempt));
+      }
+      status = VpnStatus.connecting;
+      lastError = null;
+      notifyListeners();
+      try {
+        await _connect(force: true);
+      } catch (_) {
+        // _connect already stored the error and stopped the core.
+      }
+      if (status == VpnStatus.connected) return;
+    }
+    if (status != VpnStatus.error) {
+      status = VpnStatus.error;
+      lastError = failureMessage;
+    }
+    notifyListeners();
+  }
+
+  /// Called from the Windows runner on WM_POWERBROADCAST (resume from sleep).
+  ///
+  /// After sleep the old TUN adapter and the core's outbound sockets are
+  /// stale; leaving them up blackholes all traffic.  Kill the core (which
+  /// removes TUN and immediately restores direct connectivity) and then
+  /// rebuild the tunnel with a fresh core process if we were connected.
+  Future<void> handleSystemResume() async {
+    final wasConnected =
+        status == VpnStatus.connected || status == VpnStatus.connecting;
+    if (!wasConnected && !engine.hasProcess) return;
+    if (_recovering || _recoveryScheduled) return;
+    _recovering = true;
+    _recoveryScheduled = true;
+    if (wasConnected) {
+      // Reflect the recovery immediately; the old TUN is about to be removed.
+      status = VpnStatus.connecting;
+      lastError = null;
+      notifyListeners();
+    }
+    await _enqueue(() async {
+      try {
+        await _shutdownCore();
+        if (!wasConnected) {
+          if (status != VpnStatus.error) status = VpnStatus.disconnected;
+          notifyListeners();
+          return;
+        }
+        status = VpnStatus.connecting;
+        lastError = null;
+        notifyListeners();
+        await _recoverConnect(
+          _l.errorConnectFailed,
+          initialDelay: const Duration(milliseconds: 1500),
+        );
+      } finally {
+        _recovering = false;
+        _recoveryScheduled = false;
+      }
+    });
+  }
+
+  void _cancelRuntimeListeners() {
+    unawaited(_groupsSub?.cancel());
+    unawaited(_mainGroupsSub?.cancel());
+    unawaited(_systemSub?.cancel());
+    _groupsSub = null;
+    _mainGroupsSub = null;
+    _systemSub = null;
+  }
+
+  void _onGroupList(OutboundGroupList list) {
+    for (final group in list.items) {
+      _groups[group.tag] = group;
+      for (final item in group.items) {
+        final tag = item.tag;
+        if (tag.isEmpty) continue;
+        if (item.type.isNotEmpty) _typeLabels[tag] = item.type;
+        if (item.urlTestDelay > 0) _delays[tag] = item.urlTestDelay;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _applyInitialSelection() async {
+    final auto = settings.autoSelect && autoMode;
+    final target = auto
+        ? 'lowest'
+        : (manualNodeTag != null && _nodeByTag.containsKey(manualNodeTag)
+            ? manualNodeTag!
+            : (nodes.isEmpty ? null : nodes.first.internalTag));
+    if (target == null) return;
+    if (target != 'lowest') {
+      if (!auto && manualNodeTag == null && _nodeByTag.containsKey(target)) {
+        manualNodeTag = target;
+      }
+      try {
+        await engine.selectOutbound('select', target);
+        return;
+      } catch (_) {
+        // The selected node disappeared; fall through to auto.
+      }
+    }
+    try {
+      await engine.selectOutbound('select', 'lowest');
+    } catch (_) {
+      // A profile with a single proxy may have no automatic group; its only
+      // node is already selected by Hiddify-core.
+    }
+  }
+
+  Future<void> selectAuto() async {
+    if (!settings.autoSelect) return;
+    autoMode = true;
+    manualNodeTag = null;
+    notifyListeners();
+    if (status == VpnStatus.connected) {
+      try {
+        await engine.selectOutbound('select', 'lowest');
+      } catch (_) {
+        if (nodes.isNotEmpty) {
+          try {
+            await engine.selectOutbound('select', nodes.first.internalTag);
+          } catch (_) {}
+        }
+      }
+    }
+  }
+
+  Future<void> selectNode(VpnNode node) async {
+    autoMode = false;
+    manualNodeTag = node.internalTag;
+    notifyListeners();
+    if (status == VpnStatus.connected) {
+      try {
+        await engine.selectOutbound('select', node.internalTag);
+        lastError = null;
+      } catch (error) {
+        lastError = error is CoreException ? error.toString() : '$error';
+        notifyListeners();
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> requestUrlTest() async {
+    if (status != VpnStatus.connected) {
+      throw CoreException(_l.errorPingNeedsConnection);
+    }
+    if (isTestingPings || nodes.isEmpty) return;
+    isTestingPings = true;
+    _pingStateTimer?.cancel();
+    _pingStateTimer = Timer(const Duration(seconds: 7), () {
+      if (!isTestingPings) return;
+      isTestingPings = false;
+      notifyListeners();
+    });
+    notifyListeners();
+    try {
+      await engine.requestUrlTest([for (final node in nodes) node.internalTag]);
+    } catch (_) {
+      _pingStateTimer?.cancel();
+      _pingStateTimer = null;
+      isTestingPings = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  void _rebuildNodes() {
+    final next = <VpnNode>[];
+    for (final profile in store.profiles) {
+      if (profile.active) next.addAll(profile.nodes);
+    }
+    nodes = next;
+    _nodeByTag
+      ..clear()
+      ..addEntries(next.map((node) => MapEntry(node.internalTag, node)));
+    if (!settings.autoSelect) {
+      // With auto-select off a concrete server is always selected: keep the
+      // user's choice when it still exists, otherwise take the first node of
+      // the merged active subscriptions.
+      autoMode = false;
+      if (manualNodeTag == null || !_nodeByTag.containsKey(manualNodeTag)) {
+        manualNodeTag = next.isEmpty ? null : next.first.internalTag;
+      }
+    } else if (manualNodeTag != null && !_nodeByTag.containsKey(manualNodeTag)) {
+      manualNodeTag = null;
+      autoMode = true;
+    }
+    _delays.removeWhere((key, _) => !_nodeByTag.containsKey(key));
+    _typeLabels.removeWhere((key, _) => !_nodeByTag.containsKey(key));
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Subscriptions
+
+  Future<VpnProfile> importFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      throw CoreException(_l.errorClipboardEmpty);
+    }
+    if (_looksLikeUrl(text)) {
+      return importFromUrl(text);
+    }
+    return importFromContent(
+      content: text,
+      kind: ProfileKind.clipboard,
+      name: _nameFromContent(text),
+    );
+  }
+
+  Future<VpnProfile> importFromFile(String path, {String? name}) async {
+    final file = File(path);
+    if (!await file.exists()) {
+      throw CoreException(_l.errorFileNotFound);
+    }
+    final content = await file.readAsString();
+    return importFromContent(
+      content: content,
+      kind: ProfileKind.file,
+      name: name ?? p.basenameWithoutExtension(path),
+    );
+  }
+
+  Future<VpnProfile> importFromUrl(String url) async {
+    final trimmed = url.trim();
+    if (!_looksLikeUrl(trimmed)) {
+      throw CoreException(_l.errorInvalidUrl);
+    }
+    await _ensureEngine();
+    final fetched = await engine.fetchSubscription(trimmed);
+    final parsed = await engine.parseContent(fetched.content);
+    _requireNonEmpty(parsed);
+    final existing = store.findByUrl(trimmed);
+    if (existing != null) {
+      existing.rawContent = fetched.content;
+      existing.outbounds = parsed.outbounds;
+      existing.endpoints = parsed.endpoints;
+      existing.updatedAt = DateTime.now();
+      existing.lastError = null;
+      await store.save();
+      _rebuildNodes();
+      await _reconnectIfConnected();
+      _scheduleIdleCoreShutdown();
+      return existing;
+    }
+    final profile = store.create(
+      kind: ProfileKind.url,
+      name: _uniqueName(fetched.title ?? _nameFromUrl(trimmed)),
+      rawContent: fetched.content,
+      outbounds: parsed.outbounds,
+      endpoints: parsed.endpoints,
+      url: trimmed,
+    );
+    await store.save();
+    _rebuildNodes();
+    await _reconnectIfConnected();
+    _scheduleIdleCoreShutdown();
+    return profile;
+  }
+
+  Future<VpnProfile> importFromContent({
+    required String content,
+    required ProfileKind kind,
+    required String name,
+  }) async {
+    if (content.trim().isEmpty) {
+      throw CoreException(_l.errorEmptyContent);
+    }
+    await _ensureEngine();
+    final parsed = await engine.parseContent(content);
+    _requireNonEmpty(parsed);
+    final profile = store.create(
+      kind: kind,
+      name: _uniqueName(name.trim().isEmpty ? _l.defaultProfileName : name.trim()),
+      rawContent: content,
+      outbounds: parsed.outbounds,
+      endpoints: parsed.endpoints,
+    );
+    await store.save();
+    _rebuildNodes();
+    await _reconnectIfConnected();
+    _scheduleIdleCoreShutdown();
+    return profile;
+  }
+
+  /// Attaches a subscription URL to a snapshot profile (imported from a file
+  /// or the clipboard), then refreshes it once so hourly auto-update and the
+  /// Refresh button work for it.
+  Future<void> setProfileUrl(VpnProfile profile, String url) async {
+    final trimmed = url.trim();
+    if (!_looksLikeUrl(trimmed)) {
+      throw CoreException(_l.errorInvalidUrl);
+    }
+    profile.url = trimmed;
+    profile.kind = ProfileKind.url;
+    await store.save();
+    notifyListeners();
+    await updateProfile(profile);
+  }
+
+  Future<void> updateProfile(VpnProfile profile) async {
+    final url = profile.url?.trim();
+    if (url == null || url.isEmpty) {
+      throw CoreException(_l.errorNotLink);
+    }
+    try {
+      await _ensureEngine();
+      final fetched = await engine.fetchSubscription(url);
+      final parsed = await engine.parseContent(fetched.content);
+      _requireNonEmpty(parsed);
+      profile
+        ..rawContent = fetched.content
+        ..outbounds = parsed.outbounds
+        ..endpoints = parsed.endpoints
+        ..updatedAt = DateTime.now()
+        ..lastError = null;
+      await store.save();
+      _rebuildNodes();
+      await _reconnectIfConnected();
+      _scheduleIdleCoreShutdown();
+    } catch (error) {
+      profile.lastError = error.toString();
+      await store.save();
+      notifyListeners();
+      _scheduleIdleCoreShutdown();
+      rethrow;
+    }
+  }
+
+  Future<void> toggleProfileActive(VpnProfile profile) async {
+    profile.active = !profile.active;
+    await store.save();
+    _rebuildNodes();
+    await _reconnectIfConnected();
+  }
+
+  Future<void> deleteProfile(VpnProfile profile) async {
+    await store.remove(profile);
+    _rebuildNodes();
+    await _reconnectIfConnected();
+  }
+
+  Future<void> renameProfile(VpnProfile profile, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    profile.name = trimmed;
+    await store.save();
+    _rebuildNodes();
+  }
+
+  void _requireNonEmpty(ParsedProfile parsed) {
+    if (parsed.outbounds.isEmpty && parsed.endpoints.isEmpty) {
+      throw CoreException(_l.errorNoServersFound);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings
+
+  Future<void> setDnsPreset(String preset) async {
+    if (settings.dnsPreset == preset) return;
+    settings.dnsPreset = preset;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> setCustomDns(String address) async {
+    settings.customDns = address.trim();
+    if (settings.dnsPreset != 'custom') settings.dnsPreset = 'custom';
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> setThemeMode(String mode) async {
+    settings.themeMode = mode;
+    await _saveSettings();
+    notifyListeners();
+  }
+
+  /// Enables or disables the "Auto (best)" selection feature.
+  ///
+  /// With the feature off the user picks a concrete server; the current
+  /// auto-selected server is kept as the manual choice when it is known, so
+  /// disabling auto-select does not move an active connection.
+  Future<void> setAutoSelect(bool enabled) async {
+    if (settings.autoSelect == enabled) return;
+    final current = displayedNode;
+    settings.autoSelect = enabled;
+    if (enabled) {
+      autoMode = true;
+      manualNodeTag = null;
+    } else {
+      autoMode = false;
+      manualNodeTag = (current != null && _nodeByTag.containsKey(current.internalTag))
+          ? current.internalTag
+          : (nodes.isEmpty ? null : nodes.first.internalTag);
+    }
+    await _saveSettings();
+    notifyListeners();
+    if (status == VpnStatus.connected) {
+      final target = enabled ? 'lowest' : manualNodeTag;
+      if (target != null) {
+        try {
+          await engine.selectOutbound('select', target);
+          lastError = null;
+        } catch (error) {
+          lastError = error is CoreException ? error.toString() : '$error';
+        }
+        notifyListeners();
+      }
+    }
+  }
+
+  /// 'ruDirect' keeps Russian sites direct; 'allProxy' sends every domain
+  /// through the selected proxy.
+  Future<void> setDomainMode(String mode) async {
+    final normalized = mode == 'allProxy' ? 'allProxy' : 'ruDirect';
+    if (settings.domainMode == normalized) return;
+    settings.domainMode = normalized;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> setLanguage(String language) async {
+    final normalized = language == 'en' ? 'en' : 'ru';
+    if (settings.language == normalized) return;
+    settings.language = normalized;
+    await _saveSettings();
+    lastError = null;
+    notifyListeners();
+    // Android: keep the persistent VPN notification's language in sync.
+    if (Platform.isAndroid && engine is AndroidCoreEngine) {
+      await (engine as AndroidCoreEngine).configureAndroid(
+        perAppEnabled: settings.perAppEnabled,
+        perAppMode: 'include',
+        perAppPackages: settings.perAppPackages,
+        language: settings.language,
+      );
+    }
+    // Retry the autostart setup so a stored failure is re-worded in the new
+    // language (and a previously failed task gets another chance).
+    await _applyAutostart();
+  }
+
+  Future<void> setAutoStart(bool enabled) async {
+    settings.autoStart = enabled;
+    await _saveSettings();
+    await _applyAutostart();
+    notifyListeners();
+  }
+
+  /// How often URL subscriptions are refreshed in the background.
+  /// `0` disables automatic checks.
+  Future<void> setAutoUpdateMinutes(int minutes) async {
+    final normalized =
+        AppSettings.autoUpdateChoices.contains(minutes) ? minutes : 60;
+    if (settings.autoUpdateMinutes == normalized) return;
+    settings.autoUpdateMinutes = normalized;
+    await _saveSettings();
+    _restartAutoUpdateTimer();
+    notifyListeners();
+    if (normalized > 0) {
+      // Check right away (only stale subscriptions are fetched).
+      _autoUpdateImmediateTimer?.cancel();
+      _autoUpdateImmediateTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(_autoUpdateTick());
+      });
+    }
+  }
+
+  void _restartAutoUpdateTimer() {
+    _autoUpdateTimer?.cancel();
+    _autoUpdateTimer = null;
+    _autoUpdateStartupTimer?.cancel();
+    _autoUpdateStartupTimer = null;
+    _autoUpdateImmediateTimer?.cancel();
+    _autoUpdateImmediateTimer = null;
+    final minutes = settings.autoUpdateMinutes;
+    if (minutes <= 0) return;
+    _autoUpdateTimer = Timer.periodic(
+      Duration(minutes: minutes),
+      (_) => unawaited(_autoUpdateTick()),
+    );
+  }
+
+  /// Hourly (or per Settings interval) background refresh of URL
+  /// subscriptions.  Only subscriptions whose `updatedAt` is older than the
+  /// interval are fetched; snapshots without a URL are left untouched.
+  Future<void> _autoUpdateTick({bool checkStale = true}) async {
+    if (_autoUpdateRunning || isBusy || _recovering) return;
+    final minutes = settings.autoUpdateMinutes;
+    // A manual "Проверить сейчас" refresh must work even when the periodic
+    // auto-update interval is switched off.
+    if (minutes <= 0 && checkStale) return;
+    final now = DateTime.now();
+    final interval = Duration(minutes: minutes);
+    final threshold = interval - const Duration(seconds: 30);
+    final targets = store.profiles.where((profile) {
+      final url = profile.url?.trim() ?? '';
+      if (url.isEmpty) return false;
+      if (!checkStale) return true;
+      final updated = profile.updatedAt;
+      if (updated == null) return true;
+      return now.difference(updated) >= threshold;
+    }).toList();
+    if (targets.isEmpty) {
+      if (!checkStale) {
+        _lastAutoUpdateCheckAt = DateTime.now();
+        _autoUpdateError = null;
+        notifyListeners();
+      }
+      return;
+    }
+    _autoUpdateRunning = true;
+    notifyListeners();
+    var changedAny = false;
+    var changedActive = false;
+    String? failure;
+    try {
+      await _ensureEngine();
+      for (final profile in targets) {
+        final url = profile.url!.trim();
+        try {
+          final fetched = await engine.fetchSubscription(url);
+          final parsed = await engine.parseContent(fetched.content);
+          _requireNonEmpty(parsed);
+          final nodesChanged =
+              jsonEncode(profile.outbounds) != jsonEncode(parsed.outbounds) ||
+                  jsonEncode(profile.endpoints) != jsonEncode(parsed.endpoints);
+          profile
+            ..rawContent = fetched.content
+            ..outbounds = parsed.outbounds
+            ..endpoints = parsed.endpoints
+            ..updatedAt = DateTime.now()
+            ..lastError = null;
+          if (nodesChanged) {
+            changedAny = true;
+            if (profile.active) changedActive = true;
+          }
+        } catch (error) {
+          final message = error is CoreException ? error.toString() : '$error';
+          profile.lastError = message;
+          failure ??= message;
+        }
+      }
+      await store.save();
+      if (changedAny) _rebuildNodes();
+      _lastAutoUpdateCheckAt = DateTime.now();
+      _autoUpdateError = failure;
+      notifyListeners();
+      if (changedActive &&
+          status == VpnStatus.connected &&
+          !headlessSession) {
+        await _reconnectIfConnected();
+      } else if (changedActive && headlessSession) {
+        // Keep the Always-on tunnel up; the updated nodes are used on the
+        // next normal reconnect.
+        unawaited(AndroidBridge.debugLog(
+          'auto-update: nodes changed during headless session; keeping tunnel',
+        ));
+      }
+    } catch (error) {
+      // The core could not be started; profiles stay as they are and the
+      // next timer tick tries again.
+      _lastAutoUpdateCheckAt = DateTime.now();
+      _autoUpdateError = '$error';
+      notifyListeners();
+    } finally {
+      _autoUpdateRunning = false;
+      notifyListeners();
+      _scheduleIdleCoreShutdown();
+    }
+  }
+
+  /// Releases the core process shortly after the last background operation
+  /// when the VPN is not connected.  Reconnecting starts a fresh core.
+  void _scheduleIdleCoreShutdown() {
+    if (status == VpnStatus.connected ||
+        status == VpnStatus.connecting ||
+        status == VpnStatus.disconnecting) {
+      return;
+    }
+    _idleShutdownTimer?.cancel();
+    _idleShutdownTimer = Timer(const Duration(seconds: 4), () {
+      _idleShutdownTimer = null;
+      if (status == VpnStatus.connected ||
+          status == VpnStatus.connecting ||
+          status == VpnStatus.disconnecting ||
+          _autoUpdateRunning) {
+        return;
+      }
+      if (!engine.hasProcess) return;
+      unawaited(_enqueue(() async {
+        if (status == VpnStatus.connected ||
+            status == VpnStatus.connecting ||
+            status == VpnStatus.disconnecting ||
+            _autoUpdateRunning) {
+          return;
+        }
+        await _shutdownCore();
+        notifyListeners();
+      }));
+    });
+  }
+
+  /// Stops the engine gracefully when the user quits from the tray.
+  Future<void> shutdown() async {
+    _autoUpdateTimer?.cancel();
+    _autoUpdateTimer = null;
+    _autoUpdateStartupTimer?.cancel();
+    _autoUpdateStartupTimer = null;
+    _autoUpdateImmediateTimer?.cancel();
+    _autoUpdateImmediateTimer = null;
+    _idleShutdownTimer?.cancel();
+    _idleShutdownTimer = null;
+    _trafficTimer?.cancel();
+    _trafficTimer = null;
+    _trafficFirstTimer?.cancel();
+    _trafficFirstTimer = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _pingStateTimer?.cancel();
+    _pingStateTimer = null;
+    try {
+      await engine.shutdown().timeout(const Duration(seconds: 9));
+    } catch (_) {
+      // The app is exiting anyway.
+    }
+  }
+
+  Future<void> setPerAppEnabled(bool enabled) async {
+    settings.perAppEnabled = enabled;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> addPerAppPath(String path) async {
+    final normalized = path.trim();
+    if (normalized.isEmpty) return;
+    if (settings.perAppPaths.any((item) => item.toLowerCase() == normalized.toLowerCase())) {
+      return;
+    }
+    settings.perAppPaths = [...settings.perAppPaths, normalized];
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> addPerAppPaths(Iterable<String> paths) async {
+    final existing = settings.perAppPaths.map((item) => item.toLowerCase()).toSet();
+    final added = <String>[];
+    for (final raw in paths) {
+      final path = raw.trim();
+      if (path.isEmpty) continue;
+      if (existing.add(path.toLowerCase())) added.add(path);
+    }
+    if (added.isEmpty) return;
+    settings.perAppPaths = [...settings.perAppPaths, ...added];
+    settings.perAppEnabled = true;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> removePerAppPath(String path) async {
+    settings.perAppPaths = [for (final item in settings.perAppPaths) if (item != path) item];
+    if (settings.perAppPaths.isEmpty) settings.perAppEnabled = false;
+    await _settingsChanged(reconnect: true);
+  }
+
+  /// Android per-app allowlist: package names (e.g. `org.telegram.messenger`).
+  /// Only these apps enter the VPN tunnel; every other app stays direct.
+  Future<void> addPerAppPackages(Iterable<String> packages) async {
+    final existing = settings.perAppPackages.toSet();
+    final added = <String>[];
+    for (final raw in packages) {
+      final package = raw.trim();
+      if (package.isEmpty) continue;
+      if (existing.add(package)) added.add(package);
+    }
+    if (added.isEmpty) return;
+    settings.perAppPackages = [...settings.perAppPackages, ...added];
+    settings.perAppEnabled = true;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> removePerAppPackage(String package) async {
+    settings.perAppPackages = [
+      for (final item in settings.perAppPackages)
+        if (item != package) item,
+    ];
+    if (settings.perAppPackages.isEmpty) settings.perAppEnabled = false;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> _settingsChanged({required bool reconnect}) async {
+    _settingsDirty = true;
+    await _saveSettings();
+    notifyListeners();
+    if (reconnect) await _reconnectIfConnected();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Helpers
+
+  String? get coreLogPath {
+    try {
+      return engine.paths.coreLogFile.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void clearLastError() {
+    lastError = null;
+    if (status == VpnStatus.error) status = VpnStatus.disconnected;
+    notifyListeners();
+  }
+
+  static bool _looksLikeUrl(String value) {
+    final uri = Uri.tryParse(value.trim());
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  /// TUN creation, autostart and other privileged operations fail with these
+  /// messages when the process does not hold the administrator token.  The
+  /// raw English error is not useful to the user, so show the hint instead.
+  bool _isPrivilegeError(String? text) {
+    if (text == null || text.isEmpty) return false;
+    final value = text.toLowerCase();
+    return value.contains('required privilege') ||
+        value.contains('privilege is not held') ||
+        value.contains('access is denied') ||
+        value.contains('access denied') ||
+        value.contains('отказано в доступе') ||
+        value.contains('недостаточно прав');
+  }
+
+  String _nameFromUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return _l.defaultProfileName;
+    if (uri.fragment.isNotEmpty) {
+      try {
+        return Uri.decodeComponent(uri.fragment);
+      } catch (_) {}
+    }
+    final parts = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+    if (parts.isNotEmpty) {
+      final last = parts.last;
+      return last.replaceFirst(RegExp(r'\.(json|yaml|yml|txt)$', caseSensitive: false), '');
+    }
+    return uri.host.isEmpty ? _l.defaultProfileName : uri.host;
+  }
+
+  String _nameFromContent(String content) {
+    final line = content
+        .split(RegExp(r'\r?\n'))
+        .map((part) => part.trim())
+        .firstWhere((part) => part.isNotEmpty, orElse: () => '');
+    final uri = Uri.tryParse(line);
+    if (uri != null && uri.hasFragment && uri.fragment.isNotEmpty) {
+      try {
+        return Uri.decodeComponent(uri.fragment.split(' -> ').first);
+      } catch (_) {}
+    }
+    return _l.defaultKeyName;
+  }
+
+  String _uniqueName(String base) {
+    final cleaned = base.trim().isEmpty ? _l.defaultProfileName : base.trim();
+    final taken = store.profiles.map((profile) => profile.name).toSet();
+    if (!taken.contains(cleaned)) return cleaned;
+    var index = 2;
+    while (taken.contains('$cleaned ($index)')) {
+      index++;
+    }
+    return '$cleaned ($index)';
+  }
+}

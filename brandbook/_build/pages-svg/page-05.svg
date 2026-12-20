@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1350" viewBox="0 0 2400 1350"><defs>
+    <linearGradient id="gMain" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2F7BFF"/>
+      <stop offset="0.48" stop-color="#3EDCFF"/>
+      <stop offset="1" stop-color="#9B7BFF"/>
+    </linearGradient>
+    <radialGradient id="colorGlow" cx="0.5" cy="1.02" r="0.6">
+      <stop offset="0" stop-color="#2F7BFF" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#2F7BFF" stop-opacity="0"/>
+    </radialGradient></defs>
+  <rect width="2400" height="1350" fill="#070C22"/>
+  <rect width="2400" height="1350" fill="url(#colorGlow)"/>
+  
+  <circle cx="146" cy="143" r="7" fill="url(#gMain)"/>
+  <text x="166" y="151" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#6FE1FF" letter-spacing="3.5">04 · ЦВЕТ</text>
+  <text x="140" y="252" font-family="Segoe UI, Arial, sans-serif" font-size="78" font-weight="700" fill="#F5F8FF">Цвет как движение</text>
+  <text x="140" y="306" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="400" fill="#93A4CC">Градиент ведёт взгляд слева направо: от электрического синего через циан к фиолетовому.</text>
+
+  <text x="2260" y="344" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" fill="#7F8FB5" letter-spacing="2" text-anchor="end">ГРАДИЕНТ A · ГОРИЗОНТАЛЬНЫЙ, 0°</text>
+  <rect x="140" y="364" width="2120" height="118" rx="28" fill="url(#gMain)"/>
+  <text x="140" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#A9B8DC">0% · #2F7BFF</text>
+  <text x="1200" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#A9B8DC" text-anchor="middle">48% · #3EDCFF</text>
+  <text x="2260" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#A9B8DC" text-anchor="end">100% · #9B7BFF</text>
+
+  
+  <rect x="140" y="590" width="506" height="140" rx="24" fill="#070C22" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="140" y="774" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Midnight</text>
+  <text x="140" y="806" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#070C22 · RGB 7 · 12 · 34</text>
+  <text x="140" y="836" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Основной фон</text>
+  <rect x="678" y="590" width="506" height="140" rx="24" fill="#0B1544" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="678" y="774" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Deep Navy</text>
+  <text x="678" y="806" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#0B1544 · RGB 11 · 21 · 68</text>
+  <text x="678" y="836" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Плитка · нижняя часть</text>
+  <rect x="1216" y="590" width="506" height="140" rx="24" fill="#2F7BFF" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="1216" y="774" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Electric Blue</text>
+  <text x="1216" y="806" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#2F7BFF · RGB 47 · 123 · 255</text>
+  <text x="1216" y="836" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Градиент A · 0%</text>
+  <rect x="1754" y="590" width="506" height="140" rx="24" fill="#3EDCFF" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="1754" y="774" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Cyan</text>
+  <text x="1754" y="806" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#3EDCFF · RGB 62 · 220 · 255</text>
+  <text x="1754" y="836" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Градиент A · 48%</text>
+  <rect x="140" y="876" width="506" height="140" rx="24" fill="#9B7BFF" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="140" y="1060" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Iris</text>
+  <text x="140" y="1092" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#9B7BFF · RGB 155 · 123 · 255</text>
+  <text x="140" y="1122" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Градиент A · 100%</text>
+  <rect x="678" y="876" width="506" height="140" rx="24" fill="#316BFF" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="678" y="1060" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Brand Blue</text>
+  <text x="678" y="1092" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#316BFF · RGB 49 · 107 · 255</text>
+  <text x="678" y="1122" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">A в словесном знаке</text>
+  <rect x="1216" y="876" width="506" height="140" rx="24" fill="#F4F7FF" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="1216" y="1060" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Ice</text>
+  <text x="1216" y="1092" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#F4F7FF · RGB 244 · 247 · 255</text>
+  <text x="1216" y="1122" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Светлый фон</text>
+  <rect x="1754" y="876" width="506" height="140" rx="24" fill="#0C1530" stroke="#FFFFFF2B" stroke-width="2"/>
+  <text x="1754" y="1060" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="600" fill="#F5F8FF">Ink</text>
+  <text x="1754" y="1092" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#93A4CC">#0C1530 · RGB 12 · 21 · 48</text>
+  <text x="1754" y="1122" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#7F8FB5">Текст на светлом</text>
+  <text x="140" y="1180" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" fill="#93A4CC">Белый #FFFFFF — текст и перекладина A. Градиент — только для A и крупных акцентов, не для фона под текстом.</text>
+  
+  <line x1="140" y1="1276" x2="2260" y2="1276" stroke="#FFFFFF1A" stroke-width="2"/>
+  <text x="140" y="1312" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5">MA Proxy — мини-бренд-бук · v1.0</text>
+  <text x="2260" y="1312" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#7F8FB5" text-anchor="end">05 / 08</text></svg>
