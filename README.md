@@ -1,93 +1,124 @@
-# MA Proxy — рабочее пространство проекта
+<p align="center">
+  <img src="docs/assets/hero.png" alt="MA Proxy — VPN-клиент для Windows и Android" width="100%">
+</p>
 
-MA Proxy — VPN-клиент для Windows и Android (Flutter UI + Hiddify-core 6.1.0). Версия **1.2.0**:
-Windows `1.2.0+5`, Android `versionCode 2005`.
+<p align="center">
+  <a href="https://github.com/MikeAlix/MA-Proxy/releases/latest"><img src="https://img.shields.io/github/v/release/MikeAlix/MA-Proxy?style=for-the-badge&label=release&color=2F7BFF" alt="Последний релиз"></a>
+  <img src="https://img.shields.io/badge/Windows-10%2B-2F7BFF?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10+">
+  <img src="https://img.shields.io/badge/Android-7.0%2B-3EDCFF?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/MikeAlix/MA-Proxy?style=for-the-badge&color=9B7BFF" alt="GPL-3.0"></a>
+</p>
 
-Описание и архитектура — в [`thin_vpn/README.md`](./thin_vpn/README.md), состав релиза и контрольные
-суммы — в [`dist/RELEASE-1.2.0.md`](./dist/RELEASE-1.2.0.md) и
-[`dist/RELEASE-ANDROID-1.2.0.md`](./dist/RELEASE-ANDROID-1.2.0.md).
+<h3 align="center">Простой VPN-клиент для Windows и Android</h3>
+<p align="center">Flutter UI · Hiddify-core 6.1.0 · открытый исходный код</p>
 
-## Структура
+## О проекте
 
-| Путь | Что это |
+**MA Proxy** — лёгкий кроссплатформенный VPN-клиент с единым интерфейсом для Windows и Android.
+Подписки импортируются из буфера обмена, файла или по URL; несколько подписок объединяются в один
+список серверов. Под капотом — [Hiddify-core 6.1.0](https://github.com/hiddify/hiddify-core) и
+маршрутизация трафика через TUN.
+
+> **Приватность. Скорость. Простота.**
+
+## Возможности
+
+- Импорт и хранение нескольких подписок; ручное и автоматическое обновление по URL.
+- Автовыбор быстрого сервера, ручной выбор, проверка пинга и фильтры по протоколам.
+- TUN-маршрутизация, российские домены напрямую или весь трафик через прокси.
+- Выбор DNS, allowlist приложений, интерфейс на русском и английском языках.
+- Светлая и тёмная темы, фирменная айдентика «Поток».
+
+| Windows | Android |
 |---|---|
-| `thin_vpn/` | Исходники Flutter-приложения (Windows + Android): `lib/`, `assets/`, `android/`, `windows/`, `core/win64/`, `test/`, `pubspec.*`. |
-| `scripts/` | Скрипты окружения и сборки: `dev-env.ps1`, `build-windows.ps1`, `build-android.ps1`, `build-all.ps1`, `install-android.bat`. |
-| `dist/` | Готовые сборки 1.2.0: Windows portable ZIP, Android APK, `install-android.bat`, release-notes и `SHA256SUMS.txt`. Бинарники исключены из Git, release-notes и контрольные суммы версионируются. |
-| `brandbook/` | Мини-брендбук: PDF, страницы, исходники сборки (`_build/`), ассеты. |
-| `logos/` | Логотипы и иконки (выбранный вариант «Поток» / `variant-3-flow` и исторические варианты). |
-| `screenshots/` | Макеты и снимки: `ui4/` (Windows), `android/` (Android), `android_ui/` (Android-макеты). |
-| `android_research/` | Исторические технические материалы Android-интеграции (`REPORT.md`, `ANDROID_IMPLEMENTATION.md` для 1.1.0). |
+| Portable-сборка, данные рядом с `MAProxy.exe` | `VpnService` с foreground-уведомлением |
+| Автозапуск, работа в системном трее, восстановление после сна | Always-on VPN и headless-сессия |
+| Повышение прав для TUN, одиночный экземпляр | Разрешения фоновой работы и автозапуска OEM |
+| Интеграция с системным списком приложений | Allowlist по package name |
 
-Внешние клоны `hiddify-app-src` / `hiddify-core-src` и старые материалы VPN-сервера в репозиторий не
-входят; ссылки на upstream и лицензии — в [`thin_vpn/THIRD_PARTY_NOTICES.md`](./thin_vpn/THIRD_PARTY_NOTICES.md)
-и [`thin_vpn/LICENSE.md`](./thin_vpn/LICENSE.md).
+## Скачать
 
-## Среда разработки на этой машине
+Готовые сборки публикуются в разделе **[Releases](https://github.com/MikeAlix/MA-Proxy/releases/latest)**.
 
-- **Flutter 3.50.3 / Dart 3.14.3**: `D:\tools\flutter`; `flutter` добавлен в пользовательский `PATH`.
-- **Windows**: Visual Studio Build Tools 2026 с workload «Desktop development with C++», MSVC и
-  Windows SDK 10.0.26100; `flutter doctor` — без замечаний.
-- **Android**: Temurin JDK 21 `D:\tools\android-jdk21`; Android SDK `D:\tools\android-sdk`
-  (platform 36, build-tools 36.0.0, platform-tools, NDK 28.2.13676358, CMake 3.22.1);
-  `GRADLE_USER_HOME=D:\tools\android-gradle-home`. Flutter настроен на этот JDK
-  (`flutter config --jdk-dir=D:\tools\android-jdk21`).
-- Пользовательские переменные окружения `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`,
-  `GRADLE_USER_HOME` и `PATH` настроены; для текущего терминала также работает
-  `. .\scripts\dev-env.ps1`.
-- **Android-подпись**: `thin_vpn/android/key.properties` → `thin_vpn/android/app/maproxy-release.jks`
-  (alias `maproxy`). Сертификат прежний, SHA-256
-  `A7:EC:05:6C:5A:2A:5F:AE:97:D6:30:F8:60:F3:17:8C:1F:A7:5C:E3:12:B3:A0:14:B5:F5:F3:81:31:58:BC:5F`;
-  пароли перевыпущены 20.12.2026. `key.properties` и `*.jks` исключены из Git — не коммитить и не
-  пересоздавать ключ без плана сохранения обновлений.
-- **Hiddify-core**: `thin_vpn/core/win64/` (`hiddify-core.dll`, `libcronet.dll`, `MAProxyCore.exe`) и
-  `thin_vpn/android/app/libs/hiddify-core.aar` — обязательные бинарные зависимости.
+| Платформа | Файл | Описание |
+|---|---|---|
+| Windows 10+ | `MA-Proxy-portable-win64.zip` | Portable-сборка: распаковать и запустить `MAProxy.exe` |
+| Android 7.0+ | `MA-Proxy-android-<версия>-arm64.apk` | Основной APK для `arm64-v8a`, библиотеки без сжатия |
+| Android 7.0+ | `MA-Proxy-android-<версия>-universal.apk` | Запасной APK для `arm64-v8a` + `armeabi-v7a` |
 
-## Быстрый старт
+В каждом релизе также лежат `SHA256SUMS.txt` и `install-android.bat` для установки через ADB.
+APK подписываются стабильным сертификатом MA Proxy; обновления ставятся поверх предыдущих версий.
+
+## Скриншоты
+
+<table>
+<tr>
+<td align="center"><img src="screenshots/ui4/home_440_light.png" width="360" alt="MA Proxy для Windows"><br><sub>Windows · главный экран</sub></td>
+<td align="center"><img src="screenshots/android/android_home_connected.png" width="280" alt="MA Proxy для Android"><br><sub>Android · подключено</sub></td>
+</tr>
+</table>
+
+Больше экранов — в [`screenshots/`](screenshots/), фирменные материалы — в [`brandbook/`](brandbook/) и
+[`logos/`](logos/).
+
+## Технологии
+
+- **UI:** Flutter 3.50.3 / Dart 3.14.3, Material-компоненты, локализация RU/EN.
+- **Windows:** нативный runner на C++, работа с треем, автозапуском и правами администратора.
+- **Android:** Kotlin-хост, `MaVpnService`, `VpnService.Builder`, foreground/Always-on VPN.
+- **Ядро:** Hiddify-core 6.1.0, локальный gRPC, сгенерированные protobuf-клиенты.
+
+## Сборка из исходников
+
+Для клонирования нужен [Git LFS](https://git-lfs.com/): два крупных бинарника ядра хранятся через LFS,
+а APK/ZIP — только в GitHub Releases.
 
 ```powershell
+git lfs install
+git clone https://github.com/MikeAlix/MA-Proxy.git
+cd MA-Proxy
+
 . .\scripts\dev-env.ps1
-cd thin_vpn
-flutter pub get
-flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test
-cd ..
-
-# Сборка + упаковка в dist\
-.\scripts\build-windows.ps1
-.\scripts\build-android.ps1
-
-# Всё сразу: pub get, analyze, test, Windows, Android
 .\scripts\build-all.ps1
 ```
 
-Если PowerShell блокирует локальные скрипты, запускать так:
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-all.ps1`.
+`build-all.ps1` выполняет `flutter pub get`, анализ, тесты и собирает Windows + Android.
+Отдельные сборки: `.\scripts\build-windows.ps1` и `.\scripts\build-android.ps1`.
+Требования к toolchain и особенности локальной машины описаны в
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
-- `build-windows.ps1` собирает release и упаковывает `dist\MA-Proxy-portable-win64.zip`
-  (корень `MA Proxy/`, без `portable_data`, с README/LICENSE/NOTICES).
-- `build-android.ps1` собирает `arm64` (несжатые native-libs) и `universal` (arm64 + armeabi-v7a,
-  сжатые native-libs), подписывает через `key.properties` (v1+v2+v3), проверяет `apksigner` и
-  `zipalign -P 16` и кладёт APK в `dist\`. Параметр `-Arm64Only` оставляет только основной APK.
+## Структура репозитория
 
-## Проверки и заметки
+| Путь | Назначение |
+|---|---|
+| `thin_vpn/` | Flutter-приложение: `lib/`, `android/`, `windows/`, `assets/`, `test/` |
+| `thin_vpn/core/win64/` | Windows-бинарники Hiddify-core (крупный DLL — через Git LFS) |
+| `thin_vpn/android/app/libs/` | Android AAR Hiddify-core (через Git LFS) |
+| `scripts/` | Окружение, сборка, контрольные суммы и публикация релизов |
+| `docs/` | Разработка, релизный процесс, материалы для GitHub Releases и hero-баннер |
+| `brandbook/`, `logos/` | Мини-брендбук, логотипы, палитра и правила айдентики |
+| `screenshots/` | Актуальные снимки Windows и Android |
+| `dist/` | Локальные артефакты сборки; бинарники в Git не попадают |
+| `android_research/` | Исторические технические материалы Android-интеграции |
 
-- **20.12.2026, текущий прогон**: `flutter analyze --no-fatal-infos --no-fatal-warnings` — 0 ошибок и
-  предупреждений, 45 info-замечаний; `flutter test` — 6/6. Windows `MAProxy.exe` имеет версию
-  `1.2.0+5`; portable ZIP распакован и запущен в tray-режиме, создан `portable_data`. Android APK
-  проверены по подписи и упаковке; подробности — в release-notes.
-- **Не проверялось в этот прогон**: запуск Android APK на реальном ARM64-телефоне/эмуляторе и
-  VPN-подключение. Перед публикацией нужен тест на устройстве, особенно OEM-разрешения фоновой
-  работы и Always-on VPN.
-- В `dist/` бинарники (ZIP/APK) исключены из Git как генерируемые артефакты; release-notes,
-  `SHA256SUMS.txt` и `install-android.bat` версионируются. `build/`, `.dart_tool/`,
-  `android/.gradle/`, `windows/flutter/ephemeral/` — кэши и пересоздаются автоматически.
-- **Известный долг по брендбуку**: PDF v1.0 описывает базовый «Поток» и классический lockup, а в
-  UI 1.2.0 используется новый градиентный wordmark (`thin_vpn/assets/branding/wordmark-new-*.png`)
-  без SVG-исходника. Это зафиксировано в `brandbook/README.md` и `logos/README.md`; обновление
-  брендбука — следующий шаг.
-- Исходники Hiddify-core в репозиторий не входят (только бинарники). При распространении сборок
-  необходимо соблюсти GPL: предоставить соответствующий исходный код upstream или письменное
-  предложение; см. `thin_vpn/THIRD_PARTY_NOTICES.md`.
-- `thin_vpn/README.md` — основной технический README (архитектура, Android-особенности, Always-on,
-  ограничения).
+## Версии и релизы
+
+Каждая версия получает тег `vX.Y.Z` и GitHub Release с Windows portable, Android APK, контрольными
+суммами и release notes. Исходники и release notes версионируются, а готовые бинарники — нет.
+Пошаговый процесс для следующих версий: [`docs/RELEASING.md`](docs/RELEASING.md).
+
+## Безопасность
+
+- Ключи подписи, `key.properties`, пароли и токены не хранятся в репозитории.
+- Android-сборки подписываются стабильным ключом; сертификат:
+  `SHA-256 A7:EC:05:6C:5A:2A:5F:AE:97:D6:30:F8:60:F3:17:8C:1F:A7:5C:E3:12:B3:A0:14:B5:F5:F3:81:31:58:BC:5F`.
+- О проблемах безопасности и утечках — через приватный reporting в GitHub; подробности в
+  [`SECURITY.md`](SECURITY.md).
+
+## Лицензия
+
+Проект распространяется под **GNU GPL v3 или более поздней версии**. Полный текст — в [`LICENSE`](LICENSE).
+Hiddify-core и его зависимости распространяются под GPL v3; сведения об upstream-источниках и
+лицензиях — в [`thin_vpn/THIRD_PARTY_NOTICES.md`](thin_vpn/THIRD_PARTY_NOTICES.md). Исходники
+Hiddify-core в этот репозиторий не входят: при распространении бинарников необходимо соблюсти
+требования GPL к предоставлению соответствующего исходного кода.

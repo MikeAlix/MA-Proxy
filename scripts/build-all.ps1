@@ -25,3 +25,5 @@ try {
 if ($LASTEXITCODE -ne 0) { throw "Windows build failed ($LASTEXITCODE)" }
 & (Join-Path $PSScriptRoot 'build-android.ps1') -SkipPubGet
 if ($LASTEXITCODE -ne 0) { throw "Android build failed ($LASTEXITCODE)" }
+
+& (Join-Path $PSScriptRoot 'update-checksums.ps1')

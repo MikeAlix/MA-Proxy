@@ -1,0 +1,99 @@
+# Разработка MA Proxy
+
+Технические детали приложения и архитектуры — в [`../thin_vpn/README.md`](../thin_vpn/README.md).
+Этот документ описывает окружение, сборку и проверку на текущей машине разработки.
+
+## Окружение на этой машине
+
+- **Flutter 3.50.3 / Dart 3.14.3** — `D:\tools\flutter`; `flutter` добавлен в пользовательский `PATH`.
+- **Visual Studio Build Tools 2026** — workload «Desktop development with C++», MSVC и Windows SDK
+  10.0.26100; `flutter doctor` проходит без замечаний.
+- **Android:** Temurin JDK 21 — `D:\tools\android-jdk21`; Android SDK — `D:\tools\android-sdk`
+  (platform 36, build-tools 36.0.0, platform-tools, NDK 28.2.13676358, CMake 3.22.1);
+  `GRADLE_USER_HOME=D:\tools\android-gradle-home`.
+- Flutter привязан к JDK 21: `flutter config --jdk-dir=D:\tools\android-jdk21`.
+- Пользовательские переменные окружения `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`,
+  `GRADLE_USER_HOME`, `MA_PROXY_FLUTTER` и `PATH` настроены.
+
+Для нового терминала:
+
+```powershell
+. .\scripts\dev-env.ps1
+```
+
+Скрипт выставляет переменные для текущего сеанса. Если PowerShell блокирует локальный скрипт,
+запускайте оболочку с `-ExecutionPolicy Bypass`.
+
+## Быстрый старт
+
+```powershell
+. .\scripts\dev-env.ps1
+cd thin_vpn
+flutter pub get
+flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test
+```
+
+Полная сборка из корня репозитория:
+
+```powershell
+.\scripts\build-windows.ps1   # сборка + dist\MA-Proxy-portable-win64.zip
+.\scripts\build-android.ps1   # arm64 + universal APK, подпись и проверки
+.\scripts\build-all.ps1       # pub get, analyze, test и обе сборки
+```
+
+- `build-windows.ps1` копирует `build\windows\x64\runner\Release\*` без `portable_data` в корень
+  `MA Proxy/` и добавляет README/LICENSE/NOTICES. ZIP содержит пути с `/`.
+- `build-android.ps1` собирает `arm64` (несжатые native-libs) и `universal` (arm64 + armeabi-v7a,
+  сжатые native-libs), затем переподписывает APK через `apksigner` (v1+v2+v3) и проверяет
+  `zipalign -P 16`. Параметр `-Arm64Only` оставляет только основной APK.
+- `build-all.ps1` в конце обновляет `dist/SHA256SUMS.txt`.
+
+## Git LFS
+
+Два файла Hiddify-core превышают лимит GitHub в 100 МБ на файл и хранятся через Git LFS:
+
+- `thin_vpn/android/app/libs/hiddify-core.aar` — около 216 МБ;
+- `thin_vpn/core/win64/hiddify-core.dll` — около 135 МБ.
+
+После клонирования проверьте, что LFS-объекты скачаны:
+
+```powershell
+git lfs install
+git lfs pull
+git lfs ls-files
+```
+
+APK и Windows portable ZIP в Git не коммитятся: они публикуются в GitHub Releases. При обновлении
+ядра меняйте файлы по тем же путям — правила `.gitattributes` продолжат хранить их в LFS.
+
+## Android-подпись
+
+- `thin_vpn/android/key.properties` → `thin_vpn/android/app/maproxy-release.jks`, alias `maproxy`.
+- Сертификат: `CN=MA Proxy, OU=Android, O=MA Proxy, L=Moscow, C=RU`,
+  SHA-256 `A7:EC:05:6C:5A:2A:5F:AE:97:D6:30:F8:60:F3:17:8C:1F:A7:5C:E3:12:B3:A0:14:B5:F5:F3:81:31:58:BC:5F`.
+- Пароли перевыпущены 20.12.2026; сертификат и ключ не менялись. `key.properties`, `*.jks` и
+  резервные копии ключа не коммитятся и не прикладываются к релизам.
+- Для нового канала публикации (Google Play) используйте Play App Signing; не заменяйте ключ без
+  плана сохранения обновлений уже установленных APK.
+
+## Проверки текущей версии 1.2.0
+
+- `flutter analyze --no-fatal-infos --no-fatal-warnings`: 0 ошибок и предупреждений, 45 info-замечаний.
+- `flutter test`: 6/6.
+- Windows: версия PE `1.2.0+5`, ZIP распакован и запущен в tray-режиме, создан `portable_data`.
+- Android: `versionCode 2005`, `minSdk 24`, `targetSdk 36`; сертификат прежний; v2/v3 подтверждены,
+  JAR v1 проверена для диапазона API 21–23; `zipalign -P 16` успешен.
+- Запуск Android APK на реальном ARM64-телефоне/эмуляторе в этот прогон не выполнялся; перед
+  публикацией нужен тест установки, VPN consent, TUN, фоновой работы и OEM-разрешений.
+
+## Известные ограничения
+
+- **Windows Authenticode:** сертификата подписи кода в проекте нет; SmartScreen может предупреждать.
+- **Исходники Hiddify-core:** в репозиторий не входят, только бинарники. Для распространения сборок
+  нужно предоставить соответствующий upstream-исходник или письменное предложение по GPL.
+- **Брендбук:** PDF v1.0 описывает классический lockup, тогда как UI 1.2.0 использует новый
+  градиентный wordmark (`thin_vpn/assets/branding/wordmark-new-*.png`) без SVG-исходника. Это
+  зафиксировано в `brandbook/README.md` и `logos/README.md`.
+- **Android-тесты:** устройство/эмулятор не подключены; сведения о более ранних проверках на
+  эмуляторе см. в `thin_vpn/README.md`.
