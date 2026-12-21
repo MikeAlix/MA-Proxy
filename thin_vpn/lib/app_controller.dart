@@ -15,6 +15,7 @@ import 'hiddify_settings.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'profile_store.dart';
+import 'startup_policy.dart';
 import 'windows_autostart.dart';
 import 'windows_elevation.dart';
 
@@ -404,6 +405,28 @@ class AppController extends ChangeNotifier {
       state == CoreStates.HOT_RELOADING;
 
   Future<void> connect() => _enqueue(() => _connect());
+
+  /// Connects automatically after Windows logon when the app was started by
+  /// its autostart task.  Manual launches never call this method.
+  Future<void> autoConnectAfterWindowsLogon() async {
+    bool eligible() => shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: Platform.isWindows,
+          autoStartEnabled: settings.autoStart,
+          activeProfiles: activeProfiles,
+        );
+    if (!eligible()) return;
+    // Let the tray, window manager and network stack settle after logon.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    // Re-check: the user may have changed settings or already connected.
+    if (!eligible() || status != VpnStatus.disconnected) return;
+    try {
+      await connect();
+    } catch (_) {
+      // _connect records lastError and sets VpnStatus.error.  Keep the tray
+      // app alive so the user can inspect the error and retry from the UI.
+    }
+  }
 
   Future<void> _connect({bool force = false}) async {
     if (!force && (status == VpnStatus.connected || status == VpnStatus.connecting)) {

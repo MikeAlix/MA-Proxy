@@ -6,10 +6,10 @@
 ## 1. Подготовить версию
 
 1. Поднять версию в [`../thin_vpn/pubspec.yaml`](../thin_vpn/pubspec.yaml), например:
-   `version: 1.2.1+6`.
-   - Windows получит версию `1.2.1+6`.
-   - Android: `versionName 1.2.1`, `versionCode = 2000 + 6 = 2006`.
-2. Описать изменения в `docs/releases/v1.2.1.md` (файл создаётся вручную по образцу
+   `version: 1.2.2+7`.
+   - Windows получит версию `1.2.2+7`.
+   - Android: `versionName 1.2.2`, `versionCode = 2000 + 7 = 2007`.
+2. Описать изменения в `docs/releases/v1.2.2.md` (файл создаётся вручную по образцу
    [`releases/v1.2.0.md`](releases/v1.2.0.md)). Это тело GitHub Release.
 3. При необходимости обновить README и `thin_vpn/README.md`.
 
@@ -41,7 +41,7 @@ Android APK (arm64 + universal), переподпишет APK схемами v1+
 
 ```powershell
 git add -A
-git commit -m "release: MA Proxy 1.2.1"
+git commit -m "release: MA Proxy 1.2.2"
 git push origin main
 ```
 
@@ -52,14 +52,14 @@ APK/ZIP должны остаться вне индекса: они исключ
 Убедитесь, что GitHub CLI авторизован (`gh auth status`), затем:
 
 ```powershell
-.\scripts\publish-release.ps1 -Version 1.2.1
+.\scripts\publish-release.ps1 -Version 1.2.2
 ```
 
 Скрипт:
 
 - проверяет чистоту рабочей копии, синхронность `main` с `origin/main` и контрольные суммы;
-- создаёт и отправляет аннотированный тег `v1.2.1`;
-- создаёт GitHub Release с заголовком `MA Proxy 1.2.1`, телом из `docs/releases/v1.2.1.md` и
+- создаёт и отправляет аннотированный тег `v1.2.2`;
+- создаёт GitHub Release с заголовком `MA Proxy 1.2.2`, телом из `docs/releases/v1.2.2.md` и
   ассетами: Windows ZIP, два APK, `SHA256SUMS.txt`, `install-android.bat`.
 
 Флаги `-Draft` и `-Prerelease` создают черновик или предрелиз.
@@ -67,8 +67,8 @@ APK/ZIP должны остаться вне индекса: они исключ
 ## 5. Проверить результат
 
 ```powershell
-gh release view v1.2.1 --repo MikeAlix/MA-Proxy
-gh release view v1.2.1 --repo MikeAlix/MA-Proxy --json url,assets
+gh release view v1.2.2 --repo MikeAlix/MA-Proxy
+gh release view v1.2.2 --repo MikeAlix/MA-Proxy --json url,assets
 ```
 
 Убедитесь, что в Release видны все ассеты, а `SHA256SUMS.txt` соответствует скачанным файлам.

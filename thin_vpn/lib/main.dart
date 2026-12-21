@@ -101,6 +101,9 @@ Future<void> main(List<String> args) async {
   runApp(MaProxyApp(controller: controller, uiActive: host.uiActive));
   await _startInstanceServer(paths, host.showWindow);
   host.afterStart();
+  if (autostart) {
+    unawaited(controller.autoConnectAfterWindowsLogon());
+  }
 }
 
 /// Android entrypoint: no window manager, tray, single-instance lock or elevation.

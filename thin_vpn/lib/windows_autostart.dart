@@ -159,7 +159,7 @@ class WindowsAutostart {
   <RegistrationInfo>
     <Date>2026-01-01T00:00:00</Date>
     <Author>${_xmlEscape(author)}</Author>
-    <Description>MA Proxy autostart at logon (runs in the system tray).</Description>
+    <Description>MA Proxy autostart at logon (runs in the system tray and connects automatically).</Description>
     <URI>\\$taskName</URI>
   </RegistrationInfo>
   <Principals>

@@ -2,32 +2,31 @@
 
 A small Windows and Android VPN client built as a thin Flutter UI over
 [Hiddify-core](https://github.com/hiddify/hiddify-core) 6.1.0.
-Version **1.2.0** (Windows and Android). The Android build lives in `android/`
+Version **1.2.1** (Windows and Android). The Android build lives in `android/`
 and `lib/android/`; see the Android section below.
 
 ## Release artifacts
 
 Prebuilt files are in `dist/`:
 
-- `MA-Proxy-portable-win64.zip` — portable Windows build 1.2.0 (unpack anywhere;
+- `MA-Proxy-portable-win64.zip` — portable Windows build 1.2.1 (unpack anywhere;
   data stays in `portable_data` next to `MAProxy.exe`).
-- `RELEASE-1.2.0.md` — SHA-256 hashes, installation notes and the Windows
-  changes in 1.2.0 (new “MA + Proxy” wordmark, full «1 подписка · 9 серверов»
-  labels, visible auto-update status and «Проверить сейчас»).
-- `MA-Proxy-android-1.2.0-arm64.apk` — **recommended** for 64-bit ARM phones
+- `RELEASE-1.2.1.md` — SHA-256 hashes, installation notes and the Windows
+  changes in 1.2.1 (automatic connection after Windows logon when autostart is enabled).
+- `MA-Proxy-android-1.2.1-arm64.apk` — **recommended** for 64-bit ARM phones
   (Realme GT Master Edition, Xiaomi/Redmi/Poco, Samsung Galaxy; Android 7.0+):
   native libraries are
   stored uncompressed in the APK, so nothing is extracted during install.
-- `MA-Proxy-android-1.2.0-universal.apk` — one APK for 64-bit and 32-bit ARM
+- `MA-Proxy-android-1.2.1-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
-- `RELEASE-ANDROID-1.2.0.md` — Android changes, install guide (including the
+- `RELEASE-ANDROID-1.2.1.md` — Android changes, install guide (including the
   realme UI / ColorOS "install protection / verification" workaround), hashes
   and the emulator verification report (universal background guide for
   Xiaomi/Samsung/realme/etc., Always-on VPN headless session, labels, logo,
   auto-update status).
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 
-The 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
+The earlier 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
 the same Dart/Kotlin code; the ARM64 binary / OEM background permissions still
 need a run on the phone (see the release notes).
 
@@ -62,7 +61,10 @@ need a run on the phone (see the release notes).
 - Per-app allowlist: only the chosen applications go through the proxy;
   Russian domains grow direct for everyone. The allowlist uses Hiddify-core
   route rules and Windows process matching.
-- Autostart at logon (Task Scheduler, highest run level), on by default. If
+- Autostart at logon (Task Scheduler, highest run level), on by default, with
+  automatic connection after logon when active servers are available. Manual
+  launches and logon launches with autostart disabled never auto-connect; a
+  logon launch without usable servers stays idle in the tray. If
   Windows refuses task creation, the app falls back to a Startup-folder entry
   or the HKCU Run key; those start the app non-elevated, so Windows shows UAC
   once at logon. The task allows starting on battery power and has no 72-hour
@@ -70,7 +72,7 @@ need a run on the phone (see the release notes).
   entry visible in Windows' "Startup apps" list and triggers the same task;
   if both the logon trigger and the launcher fire, the duplicate exits
   quietly. At logon the app comes up in the system tray, not as an open
-  window.
+  window, and connects automatically.
 - Closing the window hides the app to the system tray; the tray menu opens
   the window, connects/disconnects the VPN, or quits. The VPN keeps running
   while the window is hidden.
@@ -157,7 +159,7 @@ flutter build apk --release --target-platform android-arm64,android-arm
 With `MA_ABI=arm64`, AGP also keeps only the arm64 Hiddify-core library (the AAR
 ships arm64-v8a, armeabi-v7a, x86 and x86_64; `MA_ABI` selects/excludes them).
 Gradle output: `build/app/outputs/flutter-apk/app-release.apk` (not split-per-abi,
-so the versionCode is a normal `2000 + build number`, here 2005).
+so the versionCode is a normal `2000 + build number`, here 2006 for 1.2.1).
 
 AGP 9 writes v2/v3 signatures only. The release script `..\scripts\build-android.ps1`
 then re-signs each APK with `apksigner` using the same `key.properties` keystore to add
@@ -176,7 +178,8 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
   keystore without an update migration plan; for a new store channel use Play App Signing.
 - APKs are signed with JAR (v1) + v2 + v3. Modern Android only needs v2+, but OEM
   installers/security scanners (ColorOS/realme UI) are happiest with all three.
-- `versionCode = 2000 + build number` (2005 for 1.2.0) so it upgrades over 1.1.2
+- `versionCode = 2000 + build number` (2006 for 1.2.1) so it upgrades over 1.2.0
+  (2005), 1.1.2
   (2004), 1.1.1 (2003) and the old
   split-per-abi 1.1.0 packages (2002 arm64 / 1002 armv7).
 - Android rendering uses Skia (`io.flutter.embedding.android.EnableImpeller=false`):
@@ -259,7 +262,8 @@ Android behaviour:
 Data (`getApplicationSupportDirectory()/portable_data`, app-private):
 `profiles.json`, `settings.json`, `core/` — same layout as Windows.
 
-Verification: `flutter analyze` and `flutter test`; release APK packaging/signature
+Verification of 1.2.0 (historical; current checks are in `docs/DEVELOPMENT.md`):
+`flutter analyze` and `flutter test`; release APK packaging/signature
 (v1+v2+v3)/zipalign 16 KB/merged manifest checks; and an Android 11 (API 30) x86_64
 emulator run of the same Dart/Kotlin code: launch, final UI, profile import,
 VPN consent (including a 32-second wait), TUN + proxy IP 89.22.232.52, traffic,

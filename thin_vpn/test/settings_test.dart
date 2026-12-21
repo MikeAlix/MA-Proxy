@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thin_vpn/hiddify_settings.dart';
 import 'package:thin_vpn/models.dart';
+import 'package:thin_vpn/startup_policy.dart';
 
 void main() {
   test('defaults: RU direct, auto-select on, Russian UI', () {
@@ -101,5 +102,83 @@ void main() {
     final config = buildMergedProfileConfig([profile]);
     expect(config, contains('p a1'.replaceAll(' ', '')));
     expect(profile.nodes.single.protocol, 'VLESS');
+  });
+
+  group('Windows logon auto-connect policy', () {
+    VpnProfile profile({required bool withServers}) => VpnProfile(
+          id: 'startup',
+          name: 'Startup',
+          kind: ProfileKind.clipboard,
+          active: true,
+          rawContent: '',
+          outbounds: withServers ? [{'type': 'vless', 'tag': 'node'}] : const [],
+          endpoints: const [],
+        );
+
+    test('connects on a logon launch when autostart is enabled and servers exist', () {
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: true,
+          autoStartEnabled: true,
+          activeProfiles: [profile(withServers: true)],
+        ),
+        isTrue,
+      );
+    });
+
+    test('manual launch never auto-connects', () {
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: false,
+          isWindows: true,
+          autoStartEnabled: true,
+          activeProfiles: [profile(withServers: true)],
+        ),
+        isFalse,
+      );
+    });
+
+    test('disabled autostart or non-Windows launch stays idle', () {
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: true,
+          autoStartEnabled: false,
+          activeProfiles: [profile(withServers: true)],
+        ),
+        isFalse,
+      );
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: false,
+          autoStartEnabled: true,
+          activeProfiles: [profile(withServers: true)],
+        ),
+        isFalse,
+      );
+    });
+
+    test('a logon launch without usable servers stays idle', () {
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: true,
+          autoStartEnabled: true,
+          activeProfiles: [profile(withServers: false)],
+        ),
+        isFalse,
+      );
+      expect(
+        shouldAutoConnectAtWindowsStartup(
+          launchedByAutostart: true,
+          isWindows: true,
+          autoStartEnabled: true,
+          activeProfiles: const [],
+        ),
+        isFalse,
+      );
+    });
   });
 }

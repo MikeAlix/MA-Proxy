@@ -180,10 +180,10 @@ class L {
   String get settingsDomainDialogTitle => _t('Российские домены', 'Russian domains');
   String get settingsApplication => _t('Приложение', 'Application');
   String get settingsAutoStart => _t('Автозагрузка', 'Launch at startup');
-  String get settingsAutoStartSubtitle => _t('Запускать при входе в Windows', 'Start when Windows signs in');
+  String get settingsAutoStartSubtitle => _t('Запуск и подключение при входе', 'Launch and connect at sign-in');
   String get settingsAutoStartTrayNote => _t(
-        'При автозагрузке приложение откроется в трее',
-        'At startup the app opens in the tray',
+        'При автозагрузке приложение откроется в трее и подключится, если есть активные серверы',
+        'At startup the app opens in the tray and connects if active servers are available',
       );
   String get settingsTheme => _t('Тема', 'Theme');
   String get settingsLanguage => _t('Язык', 'Language');
@@ -210,7 +210,7 @@ class L {
   String get addApp => _t('Добавить приложение', 'Add application');
   String get removeAppTooltip => _t('Убрать', 'Remove');
   String get settingsAbout => _t('О программе', 'About');
-  String get aboutVersion => _t('Версия 1.2.0 · движок Hiddify-core 6.1.0', 'Version 1.2.0 · Hiddify-core 6.1.0 engine');
+  String get aboutVersion => _t('Версия 1.2.1 · движок Hiddify-core 6.1.0', 'Version 1.2.1 · Hiddify-core 6.1.0 engine');
   String get aboutSubtitle => _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');
   String get openDataFolderSubtitle => _t('Профили, настройки и логи ядра', 'Profiles, settings and core logs');
