@@ -2,28 +2,24 @@
 
 A small Windows and Android VPN client built as a thin Flutter UI over
 [Hiddify-core](https://github.com/hiddify/hiddify-core) 6.1.0.
-Version **1.2.1** (Windows and Android). The Android build lives in `android/`
+Version **1.2.2** (Windows and Android). The Android build lives in `android/`
 and `lib/android/`; see the Android section below.
 
 ## Release artifacts
 
 Prebuilt files are in `dist/`:
 
-- `MA-Proxy-portable-win64.zip` — portable Windows build 1.2.1 (unpack anywhere;
+- `MA-Proxy-portable-win64.zip` — portable Windows build 1.2.2 (unpack anywhere;
   data stays in `portable_data` next to `MAProxy.exe`).
-- `RELEASE-1.2.1.md` — SHA-256 hashes, installation notes and the Windows
-  changes in 1.2.1 (automatic connection after Windows logon when autostart is enabled).
-- `MA-Proxy-android-1.2.1-arm64.apk` — **recommended** for 64-bit ARM phones
+- `RELEASE-1.2.2.md` — SHA-256 hashes, installation notes and the Windows
+  changes in 1.2.2 (auto-best picks the actual fastest measured server).
+- `MA-Proxy-android-1.2.2-arm64.apk` — **recommended** for 64-bit ARM phones
   (Realme GT Master Edition, Xiaomi/Redmi/Poco, Samsung Galaxy; Android 7.0+):
   native libraries are
   stored uncompressed in the APK, so nothing is extracted during install.
-- `MA-Proxy-android-1.2.1-universal.apk` — one APK for 64-bit and 32-bit ARM
+- `MA-Proxy-android-1.2.2-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
-- `RELEASE-ANDROID-1.2.1.md` — Android changes, install guide (including the
-  realme UI / ColorOS "install protection / verification" workaround), hashes
-  and the emulator verification report (universal background guide for
-  Xiaomi/Samsung/realme/etc., Always-on VPN headless session, labels, logo,
-  auto-update status).
+- `RELEASE-ANDROID-1.2.2.md` — Android changes, install guide and hashes.
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 
 The earlier 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
@@ -38,8 +34,11 @@ need a run on the phone (see the release notes).
 - Connect with the full traffic route (TUN), with the app started as
   administrator. UAC is requested on a manual launch; the autostart task runs
   elevated at logon without a UAC prompt.
-- Automatic fastest-server selection (`lowest`), manual server selection and
-  protocol filter chips. Auto-select ("Auto (best)") can be switched off on
+- Automatic fastest-server selection: on connect MA Proxy picks the measured node
+  with the lowest URL-test delay instead of relying on Hiddify's provisional
+  `lowest` group pick (which keeps the first responder for 30 seconds), and
+  follows meaningful delay improvements. Manual server selection and protocol
+  filter chips are also available. Auto-select ("Auto (best)") can be switched off on
   Home and on the Servers tab; then a concrete server is chosen manually.
 - Manual ping check ("Проверить пинг" on the Servers tab) re-tests all servers
   of the active subscriptions.
@@ -159,7 +158,7 @@ flutter build apk --release --target-platform android-arm64,android-arm
 With `MA_ABI=arm64`, AGP also keeps only the arm64 Hiddify-core library (the AAR
 ships arm64-v8a, armeabi-v7a, x86 and x86_64; `MA_ABI` selects/excludes them).
 Gradle output: `build/app/outputs/flutter-apk/app-release.apk` (not split-per-abi,
-so the versionCode is a normal `2000 + build number`, here 2006 for 1.2.1).
+so the versionCode is a normal `2000 + build number`, here 2007 for 1.2.2).
 
 AGP 9 writes v2/v3 signatures only. The release script `..\scripts\build-android.ps1`
 then re-signs each APK with `apksigner` using the same `key.properties` keystore to add
@@ -178,8 +177,8 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
   keystore without an update migration plan; for a new store channel use Play App Signing.
 - APKs are signed with JAR (v1) + v2 + v3. Modern Android only needs v2+, but OEM
   installers/security scanners (ColorOS/realme UI) are happiest with all three.
-- `versionCode = 2000 + build number` (2006 for 1.2.1) so it upgrades over 1.2.0
-  (2005), 1.1.2
+- `versionCode = 2000 + build number` (2007 for 1.2.2) so it upgrades over 1.2.1
+  (2006), 1.2.0 (2005), 1.1.2
   (2004), 1.1.1 (2003) and the old
   split-per-abi 1.1.0 packages (2002 arm64 / 1002 armv7).
 - Android rendering uses Skia (`io.flutter.embedding.android.EnableImpeller=false`):

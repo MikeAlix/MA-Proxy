@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:thin_vpn/auto_select_policy.dart';
+import 'package:thin_vpn/hiddify/generated/v2/hcore/hcore.pb.dart';
 import 'package:thin_vpn/hiddify_settings.dart';
 import 'package:thin_vpn/models.dart';
 import 'package:thin_vpn/startup_policy.dart';
@@ -176,6 +178,120 @@ void main() {
           isWindows: true,
           autoStartEnabled: true,
           activeProfiles: const [],
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('Auto-best picks the measured fastest node, not the first', () {
+    OutboundGroup group() => OutboundGroup(
+          tag: 'lowest',
+          type: 'balancer',
+          selected: 'first',
+          items: [
+            OutboundInfo(tag: 'first', urlTestDelay: 120),
+            OutboundInfo(tag: 'fast', urlTestDelay: 35),
+            OutboundInfo(tag: 'failed', urlTestDelay: 0),
+            OutboundInfo(tag: 'hidden-helper', urlTestDelay: 10),
+            OutboundInfo(tag: 'timed-out', urlTestDelay: 60000),
+          ],
+        );
+
+    test('chooses the lowest positive delay among selectable nodes', () {
+      final best = fastestAutoCandidate(
+        group: group(),
+        nodeTags: {'first', 'fast', 'failed', 'timed-out'},
+      );
+      expect(best?.tag, 'fast');
+      expect(best?.delay, 35);
+    });
+
+    test('ignores failed, timed-out, hidden and missing nodes', () {
+      final best = fastestAutoCandidate(
+        group: group(),
+        nodeTags: {'first', 'failed', 'timed-out'},
+      );
+      expect(best?.tag, 'first');
+      expect(
+        fastestAutoCandidate(
+          group: OutboundGroup(tag: 'lowest', items: [
+            OutboundInfo(tag: 'failed', urlTestDelay: 0),
+            OutboundInfo(tag: 'timed-out', urlTestDelay: 60000),
+          ]),
+          nodeTags: {'failed', 'timed-out'},
+        ),
+        isNull,
+      );
+      expect(
+        fastestAutoCandidate(group: null, nodeTags: {'first'}),
+        isNull,
+      );
+    });
+
+    test('current delay lookup treats failed nodes as unavailable', () {
+      final g = group();
+      expect(autoCandidateDelay(g, 'first'), 120);
+      expect(autoCandidateDelay(g, 'failed'), isNull);
+      expect(autoCandidateDelay(g, 'timed-out'), isNull);
+      expect(autoCandidateDelay(g, 'missing'), isNull);
+    });
+
+    test('initial choice is absolute, later switches use a small hysteresis', () {
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: null,
+          currentDelay: null,
+          bestTag: 'fast',
+          bestDelay: 35,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: 'fast',
+          currentDelay: 35,
+          bestTag: 'fast',
+          bestDelay: 35,
+        ),
+        isFalse,
+      );
+      // A failed current node is replaced immediately.
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: 'first',
+          currentDelay: null,
+          bestTag: 'fast',
+          bestDelay: 35,
+        ),
+        isTrue,
+      );
+      // Clearly faster: 40 ms beats 200 ms by more than 10%/10 ms.
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: 'first',
+          currentDelay: 200,
+          bestTag: 'fast',
+          bestDelay: 40,
+        ),
+        isTrue,
+      );
+      // Jitter-sized difference: 92 ms vs 100 ms is not worth reconnecting.
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: 'first',
+          currentDelay: 100,
+          bestTag: 'fast',
+          bestDelay: 92,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSwitchAutoBest(
+          currentTag: 'first',
+          currentDelay: 100,
+          bestTag: 'fast',
+          bestDelay: 0,
         ),
         isFalse,
       );

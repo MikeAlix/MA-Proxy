@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'android/android_core_engine.dart';
 import 'android/android_bridge.dart';
 import 'app_paths.dart';
+import 'auto_select_policy.dart';
 import 'core_engine.dart';
 import 'hiddify/generated/v2/hcore/hcore.pb.dart';
 import 'hiddify_settings.dart';
@@ -160,6 +161,9 @@ class AppController extends ChangeNotifier {
   Timer? _autoUpdateStartupTimer;
   Timer? _idleShutdownTimer;
   Timer? _autoUpdateImmediateTimer;
+  Timer? _autoBestTimer;
+  String? _autoSelectedTag;
+  bool _autoSelectInFlight = false;
 
   L get _l => L(languageFromCode(settings.language));
 
@@ -315,6 +319,8 @@ class AppController extends ChangeNotifier {
   VpnNode? get manualNode => _nodeByTag[manualNodeTag];
   VpnNode? get displayedNode => autoMode ? automaticBestNode : manualNode;
   String? _autoBestTag() {
+    final chosen = _autoSelectedTag;
+    if (chosen != null && _nodeByTag.containsKey(chosen)) return chosen;
     final lowest = _groups['lowest'];
     if (lowest != null && lowest.selected.isNotEmpty) return lowest.selected;
     final balance = _groups['balance'];
@@ -449,6 +455,7 @@ class AppController extends ChangeNotifier {
     status = VpnStatus.connecting;
     lastError = null;
     noAvailableProxies = false;
+    _resetAutoSelectionState();
     _clearTraffic();
     notifyListeners();
     try {
@@ -470,8 +477,8 @@ class AppController extends ChangeNotifier {
         throw CoreException(lastError ?? _l.errorConnectFailed);
       }
       status = VpnStatus.connected;
-      await _applyInitialSelection();
       _ensureRuntimeListeners();
+      await _applyInitialSelection();
       _startTrafficTimer();
       _startWatchdog();
       if (Platform.isAndroid) {
@@ -989,6 +996,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _cancelRuntimeListeners() {
+    _resetAutoSelectionState();
     unawaited(_groupsSub?.cancel());
     unawaited(_mainGroupsSub?.cancel());
     unawaited(_systemSub?.cancel());
@@ -1007,7 +1015,82 @@ class AppController extends ChangeNotifier {
         if (item.urlTestDelay > 0) _delays[tag] = item.urlTestDelay;
       }
     }
+    if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
+      _scheduleAutoBestSelection();
+    }
     notifyListeners();
+  }
+
+  void _resetAutoSelectionState() {
+    _autoBestTimer?.cancel();
+    _autoBestTimer = null;
+    _autoSelectedTag = null;
+  }
+
+  /// Coalesce the burst of URL-test group updates into one selection pass.
+  /// Existing timers are not pushed back: a steady stream of 500 ms group
+  /// updates must not starve the first fast selection.
+  void _scheduleAutoBestSelection({
+    Duration delay = const Duration(milliseconds: 700),
+  }) {
+    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
+      return;
+    }
+    if (_autoBestTimer != null) return;
+    _autoBestTimer = Timer(delay, () {
+      _autoBestTimer = null;
+      unawaited(_applyFastestAutoBest());
+    });
+  }
+
+  /// MA Proxy chooses the concrete node with the lowest measured delay instead
+  /// of only pointing the selector at Hiddify's `lowest` balancer.
+  ///
+  /// Hiddify-core 6.1.0 keeps the first node that answers a real ping for 30 s
+  /// (balancer `minStay`), even when another node is faster. During startup
+  /// that makes the provisional first responder the server users see. The
+  /// group's node delays are already fresh/updated by monitoring, so selecting
+  /// the minimum here bypasses that hold. Later updates use a small tolerance
+  /// to avoid reconnecting on ping jitter.
+  Future<void> _applyFastestAutoBest() async {
+    if (!settings.autoSelect ||
+        !autoMode ||
+        status != VpnStatus.connected ||
+        _autoSelectInFlight ||
+        _recovering) {
+      return;
+    }
+    final lowest = _groups['lowest'];
+    final best = fastestAutoCandidate(
+      group: lowest,
+      nodeTags: _nodeByTag.keys.toSet(),
+    );
+    if (best == null) return;
+    final currentTag = _autoSelectedTag;
+    final currentDelay = autoCandidateDelay(lowest, currentTag);
+    if (!shouldSwitchAutoBest(
+      currentTag: currentTag,
+      currentDelay: currentDelay,
+      bestTag: best.tag,
+      bestDelay: best.delay,
+    )) {
+      return;
+    }
+    _autoSelectInFlight = true;
+    try {
+      await engine.selectOutbound('select', best.tag);
+      if (settings.autoSelect &&
+          autoMode &&
+          status == VpnStatus.connected) {
+        _autoSelectedTag = best.tag;
+        notifyListeners();
+      }
+    } catch (_) {
+      // The node may have disappeared between two group updates. Keep the
+      // current selection; the next update will try again.
+    } finally {
+      _autoSelectInFlight = false;
+    }
   }
 
   Future<void> _applyInitialSelection() async {
@@ -1035,10 +1118,16 @@ class AppController extends ChangeNotifier {
       // A profile with a single proxy may have no automatic group; its only
       // node is already selected by Hiddify-core.
     }
+    if (auto) {
+      // Let the first batch of URL-test results arrive, then replace the
+      // provisional lowest-group pick with the actual fastest measured node.
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 900));
+    }
   }
 
   Future<void> selectAuto() async {
     if (!settings.autoSelect) return;
+    _resetAutoSelectionState();
     autoMode = true;
     manualNodeTag = null;
     notifyListeners();
@@ -1052,10 +1141,12 @@ class AppController extends ChangeNotifier {
           } catch (_) {}
         }
       }
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
     }
   }
 
   Future<void> selectNode(VpnNode node) async {
+    _resetAutoSelectionState();
     autoMode = false;
     manualNodeTag = node.internalTag;
     notifyListeners();
@@ -1118,6 +1209,12 @@ class AppController extends ChangeNotifier {
     }
     _delays.removeWhere((key, _) => !_nodeByTag.containsKey(key));
     _typeLabels.removeWhere((key, _) => !_nodeByTag.containsKey(key));
+    if (_autoSelectedTag != null && !_nodeByTag.containsKey(_autoSelectedTag)) {
+      _resetAutoSelectionState();
+    }
+    if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
+      _scheduleAutoBestSelection();
+    }
     notifyListeners();
   }
 
@@ -1315,6 +1412,7 @@ class AppController extends ChangeNotifier {
   Future<void> setAutoSelect(bool enabled) async {
     if (settings.autoSelect == enabled) return;
     final current = displayedNode;
+    _resetAutoSelectionState();
     settings.autoSelect = enabled;
     if (enabled) {
       autoMode = true;
@@ -1335,6 +1433,9 @@ class AppController extends ChangeNotifier {
           lastError = null;
         } catch (error) {
           lastError = error is CoreException ? error.toString() : '$error';
+        }
+        if (enabled) {
+          _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
         }
         notifyListeners();
       }

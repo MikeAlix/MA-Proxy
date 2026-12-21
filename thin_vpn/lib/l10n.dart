@@ -210,7 +210,7 @@ class L {
   String get addApp => _t('Добавить приложение', 'Add application');
   String get removeAppTooltip => _t('Убрать', 'Remove');
   String get settingsAbout => _t('О программе', 'About');
-  String get aboutVersion => _t('Версия 1.2.1 · движок Hiddify-core 6.1.0', 'Version 1.2.1 · Hiddify-core 6.1.0 engine');
+  String get aboutVersion => _t('Версия 1.2.2 · движок Hiddify-core 6.1.0', 'Version 1.2.2 · Hiddify-core 6.1.0 engine');
   String get aboutSubtitle => _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');
   String get openDataFolderSubtitle => _t('Профили, настройки и логи ядра', 'Profiles, settings and core logs');
