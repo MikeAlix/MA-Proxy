@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:grpc/grpc.dart';
 
 import 'app_paths.dart';
@@ -303,6 +304,26 @@ class CoreEngine {
     final response = await c.urlTest(
       tags.isEmpty ? UrlTestRequest(tag: '') : UrlTestRequest(tags: tags),
     ).timeout(const Duration(seconds: 10));
+    if (response.code != ResponseCode.OK) {
+      throw CoreException(
+        _l.errorStartCheck,
+        response.message.isEmpty ? response.code.name : response.message,
+      );
+    }
+  }
+
+  /// Queues Hiddify's real download speed probe for one outbound tag.
+  ///
+  /// The RPC returns immediately; fresh results arrive in OutboundInfo
+  /// (`downloadSpeed` in bytes/s, `downloadTesting`/`downloadSpeedCached`).
+  Future<void> requestDownloadTest(
+    String tag, {
+    int size = 128 * 1024,
+  }) async {
+    final c = await client;
+    final response = await c
+        .downloadTest(SpeedTestRequest(tag: tag, size: Int64(size)))
+        .timeout(const Duration(seconds: 10));
     if (response.code != ResponseCode.OK) {
       throw CoreException(
         _l.errorStartCheck,

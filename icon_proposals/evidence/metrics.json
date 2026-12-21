@@ -1,0 +1,661 @@
+{
+  "source_recreation_validation": {
+    "mean_abs_diff_255": 0.484,
+    "pct_pixels_diff_gt8": 0.61,
+    "pct_pixels_diff_gt16": 0.45
+  },
+  "geometry": {
+    "current_a_100": {
+      "a_scale_vs_source": 1.0,
+      "ink_bbox_px_1024": [
+        227.96,
+        169.64,
+        796.04,
+        852.2
+      ],
+      "ink_width_pct": 55.48,
+      "ink_height_pct": 66.66,
+      "margin_left_right_px": 227.96,
+      "margin_left_right_pct": 22.26,
+      "margin_top_px": 169.64,
+      "margin_bottom_px": 171.8,
+      "margin_top_bottom_pct": 16.67,
+      "radial_reach_from_a_center_px": 421.59,
+      "radial_reach_pct_of_canvas": 41.17,
+      "circle_diameter_needed_pct": 82.34,
+      "a_stroke_px": 110.16,
+      "crossbar_stroke_px": 103.68,
+      "adaptive_layer": {
+        "ink_width_dp": 59.91,
+        "ink_height_dp": 71.99,
+        "radial_reach_from_layer_center_dp": 44.38,
+        "safe_circle_radius_dp": 33.0,
+        "slack_to_safe_circle_dp": -11.38,
+        "ink_height_pct_of_72dp_viewport": 100.0,
+        "viewport_margin_top_bottom_dp": 0.01
+      }
+    },
+    "standalone_candidates_a_80": {
+      "a_scale_vs_source": 0.8,
+      "ink_bbox_px_1024": [
+        284.77,
+        237.9,
+        739.23,
+        783.94
+      ],
+      "ink_width_pct": 44.38,
+      "ink_height_pct": 53.33,
+      "margin_left_right_px": 284.77,
+      "margin_left_right_pct": 27.81,
+      "margin_top_px": 237.9,
+      "margin_bottom_px": 240.06,
+      "margin_top_bottom_pct": 23.34,
+      "radial_reach_from_a_center_px": 337.27,
+      "radial_reach_pct_of_canvas": 32.94,
+      "circle_diameter_needed_pct": 65.87,
+      "a_stroke_px": 88.13,
+      "crossbar_stroke_px": 82.94,
+      "adaptive_layer": {
+        "ink_width_dp": 47.93,
+        "ink_height_dp": 57.59,
+        "radial_reach_from_layer_center_dp": 35.48,
+        "safe_circle_radius_dp": 33.0,
+        "slack_to_safe_circle_dp": -2.48,
+        "ink_height_pct_of_72dp_viewport": 80.0,
+        "viewport_margin_top_bottom_dp": 7.2
+      }
+    },
+    "adaptive_foreground_a_74": {
+      "a_scale_vs_source": 0.74,
+      "ink_bbox_px_1024": [
+        301.81,
+        258.37,
+        722.19,
+        763.47
+      ],
+      "ink_width_pct": 41.05,
+      "ink_height_pct": 49.33,
+      "margin_left_right_px": 301.81,
+      "margin_left_right_pct": 29.47,
+      "margin_top_px": 258.37,
+      "margin_bottom_px": 260.53,
+      "margin_top_bottom_pct": 25.34,
+      "radial_reach_from_a_center_px": 311.98,
+      "radial_reach_pct_of_canvas": 30.47,
+      "circle_diameter_needed_pct": 60.93,
+      "a_stroke_px": 81.52,
+      "crossbar_stroke_px": 76.72,
+      "adaptive_layer": {
+        "ink_width_dp": 44.34,
+        "ink_height_dp": 53.27,
+        "radial_reach_from_layer_center_dp": 32.82,
+        "safe_circle_radius_dp": 33.0,
+        "slack_to_safe_circle_dp": 0.18,
+        "ink_height_pct_of_72dp_viewport": 74.0,
+        "viewport_margin_top_bottom_dp": 9.36
+      }
+    }
+  },
+  "rim": {
+    "source_hairline": {
+      "inset": 1.0,
+      "width": 10.0,
+      "alpha": 0.14
+    },
+    "proposed_rim": {
+      "inset": 8.0,
+      "width": 12.0,
+      "alpha": 0.3
+    }
+  },
+  "contrast": {
+    "current": {
+      "bottom": {
+        "interior_rgb": [
+          8,
+          15,
+          50
+        ],
+        "edge_rgb": [
+          42,
+          48,
+          77
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.27
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.5,
+          "windows_dark_202020": 1.26,
+          "light_F4F6FB": 11.93
+        }
+      },
+      "top": {
+        "interior_rgb": [
+          24,
+          52,
+          126
+        ],
+        "edge_rgb": [
+          56,
+          78,
+          140
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.69,
+          "windows_dark_202020": 1.42,
+          "light_F4F6FB": 10.61
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.43,
+          "windows_dark_202020": 2.05,
+          "light_F4F6FB": 7.37
+        }
+      },
+      "left": {
+        "interior_rgb": [
+          21,
+          43,
+          108
+        ],
+        "edge_rgb": [
+          53,
+          70,
+          126
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.47,
+          "windows_dark_202020": 1.24,
+          "light_F4F6FB": 12.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.15,
+          "windows_dark_202020": 1.81,
+          "light_F4F6FB": 8.34
+        }
+      },
+      "right": {
+        "interior_rgb": [
+          8,
+          16,
+          50
+        ],
+        "edge_rgb": [
+          42,
+          48,
+          77
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.14,
+          "light_F4F6FB": 17.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.5,
+          "windows_dark_202020": 1.26,
+          "light_F4F6FB": 11.93
+        }
+      }
+    },
+    "a": {
+      "bottom": {
+        "interior_rgb": [
+          8,
+          15,
+          50
+        ],
+        "edge_rgb": [
+          43,
+          49,
+          78
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.27
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.52,
+          "windows_dark_202020": 1.28,
+          "light_F4F6FB": 11.76
+        }
+      },
+      "top": {
+        "interior_rgb": [
+          24,
+          52,
+          126
+        ],
+        "edge_rgb": [
+          57,
+          79,
+          140
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.69,
+          "windows_dark_202020": 1.42,
+          "light_F4F6FB": 10.61
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.46,
+          "windows_dark_202020": 2.07,
+          "light_F4F6FB": 7.27
+        }
+      },
+      "left": {
+        "interior_rgb": [
+          21,
+          43,
+          109
+        ],
+        "edge_rgb": [
+          54,
+          70,
+          126
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.47,
+          "windows_dark_202020": 1.24,
+          "light_F4F6FB": 12.15
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.15,
+          "windows_dark_202020": 1.81,
+          "light_F4F6FB": 8.32
+        }
+      },
+      "right": {
+        "interior_rgb": [
+          8,
+          16,
+          50
+        ],
+        "edge_rgb": [
+          43,
+          49,
+          78
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.14,
+          "light_F4F6FB": 17.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.52,
+          "windows_dark_202020": 1.28,
+          "light_F4F6FB": 11.76
+        }
+      }
+    },
+    "b": {
+      "bottom": {
+        "interior_rgb": [
+          8,
+          15,
+          50
+        ],
+        "edge_rgb": [
+          82,
+          87,
+          110
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.27
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.72,
+          "windows_dark_202020": 2.29,
+          "light_F4F6FB": 6.59
+        }
+      },
+      "top": {
+        "interior_rgb": [
+          24,
+          52,
+          126
+        ],
+        "edge_rgb": [
+          93,
+          111,
+          162
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.69,
+          "windows_dark_202020": 1.42,
+          "light_F4F6FB": 10.61
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 3.93,
+          "windows_dark_202020": 3.31,
+          "light_F4F6FB": 4.56
+        }
+      },
+      "left": {
+        "interior_rgb": [
+          21,
+          43,
+          109
+        ],
+        "edge_rgb": [
+          91,
+          105,
+          150
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.47,
+          "windows_dark_202020": 1.24,
+          "light_F4F6FB": 12.15
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 3.6,
+          "windows_dark_202020": 3.03,
+          "light_F4F6FB": 4.97
+        }
+      },
+      "right": {
+        "interior_rgb": [
+          8,
+          16,
+          50
+        ],
+        "edge_rgb": [
+          82,
+          87,
+          110
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.14,
+          "light_F4F6FB": 17.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.72,
+          "windows_dark_202020": 2.29,
+          "light_F4F6FB": 6.59
+        }
+      }
+    },
+    "c": {
+      "bottom": {
+        "interior_rgb": [
+          8,
+          15,
+          50
+        ],
+        "edge_rgb": [
+          82,
+          87,
+          110
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.27
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.72,
+          "windows_dark_202020": 2.29,
+          "light_F4F6FB": 6.59
+        }
+      },
+      "top": {
+        "interior_rgb": [
+          24,
+          52,
+          126
+        ],
+        "edge_rgb": [
+          93,
+          111,
+          162
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.69,
+          "windows_dark_202020": 1.42,
+          "light_F4F6FB": 10.61
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 3.93,
+          "windows_dark_202020": 3.31,
+          "light_F4F6FB": 4.56
+        }
+      },
+      "left": {
+        "interior_rgb": [
+          21,
+          43,
+          109
+        ],
+        "edge_rgb": [
+          91,
+          105,
+          150
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.47,
+          "windows_dark_202020": 1.24,
+          "light_F4F6FB": 12.15
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 3.6,
+          "windows_dark_202020": 3.03,
+          "light_F4F6FB": 4.97
+        }
+      },
+      "right": {
+        "interior_rgb": [
+          8,
+          16,
+          50
+        ],
+        "edge_rgb": [
+          82,
+          87,
+          110
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.14,
+          "light_F4F6FB": 17.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 2.72,
+          "windows_dark_202020": 2.29,
+          "light_F4F6FB": 6.59
+        }
+      }
+    },
+    "d": {
+      "bottom": {
+        "interior_rgb": [
+          8,
+          15,
+          50
+        ],
+        "edge_rgb": [
+          8,
+          15,
+          49
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.27
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.29
+        }
+      },
+      "top": {
+        "interior_rgb": [
+          24,
+          52,
+          126
+        ],
+        "edge_rgb": [
+          24,
+          50,
+          122
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.69,
+          "windows_dark_202020": 1.42,
+          "light_F4F6FB": 10.61
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.64,
+          "windows_dark_202020": 1.38,
+          "light_F4F6FB": 10.94
+        }
+      },
+      "left": {
+        "interior_rgb": [
+          21,
+          43,
+          109
+        ],
+        "edge_rgb": [
+          21,
+          41,
+          105
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.47,
+          "windows_dark_202020": 1.24,
+          "light_F4F6FB": 12.15
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.43,
+          "windows_dark_202020": 1.2,
+          "light_F4F6FB": 12.51
+        }
+      },
+      "right": {
+        "interior_rgb": [
+          8,
+          16,
+          50
+        ],
+        "edge_rgb": [
+          8,
+          15,
+          49
+        ],
+        "contrast_interior": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.14,
+          "light_F4F6FB": 17.18
+        },
+        "contrast_edge": {
+          "brand_dark_070C22": 1.04,
+          "windows_dark_202020": 1.15,
+          "light_F4F6FB": 17.29
+        }
+      }
+    }
+  },
+  "adaptive": {
+    "layer_dp": 108,
+    "visible_viewport_dp": 72,
+    "safe_circle_diameter_dp": 66,
+    "bleed_each_side_dp": 18,
+    "in_1024_design_px": {
+      "layer": 1024,
+      "viewport": 682.67,
+      "safe_circle_diameter": 625.78,
+      "bleed_each_side": 170.67
+    },
+    "clipping_simulation_share_of_A_ink_lost": {
+      "current_a_100": {
+        "circle": {
+          "ink_px": 51063,
+          "lost_px": 5027,
+          "lost_pct": 9.8
+        },
+        "squircle": {
+          "ink_px": 51063,
+          "lost_px": 385,
+          "lost_pct": 0.8
+        },
+        "rounded": {
+          "ink_px": 51063,
+          "lost_px": 404,
+          "lost_pct": 0.8
+        }
+      },
+      "proposed_a_74": {
+        "circle": {
+          "ink_px": 27792,
+          "lost_px": 0,
+          "lost_pct": 0.0
+        },
+        "squircle": {
+          "ink_px": 27792,
+          "lost_px": 0,
+          "lost_pct": 0.0
+        },
+        "rounded": {
+          "ink_px": 27792,
+          "lost_px": 0,
+          "lost_pct": 0.0
+        }
+      }
+    }
+  },
+  "ico": {
+    "frames": [
+      {
+        "size": 16,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 20,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 24,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 32,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 40,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 48,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 64,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 128,
+        "bits": 32,
+        "encoding": "PNG"
+      },
+      {
+        "size": 256,
+        "bits": 32,
+        "encoding": "PNG"
+      }
+    ],
+    "bytes": 69344
+  }
+}

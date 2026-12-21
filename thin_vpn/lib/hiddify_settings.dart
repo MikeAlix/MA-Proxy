@@ -21,6 +21,7 @@ const kDnsPresets = <DnsPreset>[
 
 const _ruRuleSetBase =
     'https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country';
+const kDefaultRussianTestUrl = 'https://ya.ru/robots.txt';
 
 const _lanCidrs = <String>[
   '10.0.0.0/8',
@@ -45,6 +46,10 @@ class AppSettings {
     this.domainMode = 'ruDirect',
     this.language = 'ru',
     this.autoUpdateMinutes = 60,
+    this.smartAutoSelect = true,
+    this.mobileProfile = true,
+    this.russianTestUrl = kDefaultRussianTestUrl,
+    this.tlsFragment = false,
     List<String>? perAppPaths,
     List<String>? perAppPackages,
   })  : perAppPaths = perAppPaths ?? [],
@@ -61,6 +66,15 @@ class AppSettings {
   /// How often URL subscriptions are refreshed in the background.
   /// 0 disables automatic checks.  Allowed: 0, 30, 60, 180, 360, 720, 1440.
   int autoUpdateMinutes;
+  /// Rank auto-best candidates by real download speed as well as URL-test delay.
+  bool smartAutoSelect;
+  /// Android profile: 60 s URL tests, prefer TCP/TLS and trust UDP-only
+  /// protocols only after a successful speed probe.
+  bool mobileProfile;
+  /// HTTPS endpoint used for URL/availability tests (Russian by default).
+  String russianTestUrl;
+  /// Experimental TLS fragmentation + mixed-case SNI for DPI-heavy networks.
+  bool tlsFragment;
   /// Windows: executable paths of the apps whose traffic should go through the
   /// proxy (Hiddify `route-rule` process matching).
   List<String> perAppPaths;
@@ -72,6 +86,16 @@ class AppSettings {
   bool get hasPerAppSelection =>
       perAppEnabled && (perAppPaths.isNotEmpty || perAppPackages.isNotEmpty);
   bool get allDomainsProxy => domainMode == 'allProxy';
+  String get normalizedTestUrl {
+    final value = russianTestUrl.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      return kDefaultRussianTestUrl;
+    }
+    return value;
+  }
   static const autoUpdateChoices = <int>[0, 30, 60, 180, 360, 720, 1440];
   bool get autoUpdateEnabled => autoUpdateMinutes > 0;
 
@@ -98,6 +122,10 @@ class AppSettings {
         'domainMode': domainMode,
         'language': language,
         'autoUpdateMinutes': autoUpdateMinutes,
+        'smartAutoSelect': smartAutoSelect,
+        'mobileProfile': mobileProfile,
+        'russianTestUrl': normalizedTestUrl,
+        'tlsFragment': tlsFragment,
         'perAppPaths': perAppPaths,
         'perAppPackages': perAppPackages,
       };
@@ -120,6 +148,10 @@ class AppSettings {
       language: language == 'en' ? 'en' : 'ru',
       autoUpdateMinutes:
           AppSettings.autoUpdateChoices.contains(updateMinutes) ? updateMinutes : 60,
+      smartAutoSelect: json['smartAutoSelect'] != false,
+      mobileProfile: json['mobileProfile'] != false,
+      russianTestUrl: json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,
+      tlsFragment: json['tlsFragment'] == true,
       perAppPaths: [
         for (final item in (json['perAppPaths'] as List? ?? const []))
           if (item.toString().trim().isNotEmpty) item.toString(),
@@ -131,6 +163,11 @@ class AppSettings {
     );
   }
 }
+
+/// URL-test cadence: 60 s on Android with the mobile profile enabled,
+/// otherwise 300 s. Real-transfer SpeedTest probes are throttled separately.
+int urlTestIntervalSeconds(AppSettings app, {required bool android}) =>
+    android && app.mobileProfile ? 60 : 300;
 
 /// Builds the JSON that Hiddify-core reads with ChangeHiddifySettings.
 ///
@@ -170,8 +207,9 @@ String buildHiddifySettingsJson(AppSettings app) {
     'direct-dns-domain-strategy': '',
     'independent-dns-cache': true,
     'enable-fake-dns': false,
-    'connection-test-url': 'http://captive.apple.com/hotspot-detect.html',
-    'url-test-interval': 300,
+    'connection-test-url': app.normalizedTestUrl,
+    'connection-test-urls': [app.normalizedTestUrl],
+    'url-test-interval': urlTestIntervalSeconds(app, android: android),
     'enable-tun': true,
     'enable-tun-service': false,
     'set-system-proxy': false,
@@ -197,6 +235,15 @@ String buildHiddifySettingsJson(AppSettings app) {
     'clash-api-port': 16756,
     'find-process': !android && perApp,
   };
+
+  if (app.tlsFragment) {
+    settings['tls-tricks'] = {
+      'enable-fragment': true,
+      'fragment-size': '10-100',
+      'fragment-sleep': '50-200',
+      'mixed-sni-case': true,
+    };
+  }
 
   if (!android && perApp) {
     settings['route-rule'] = _buildPerAppRoutes(

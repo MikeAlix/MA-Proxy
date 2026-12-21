@@ -14,10 +14,26 @@ void main() {
     expect(settings.autoStart, isTrue);
     expect(settings.autoUpdateMinutes, 60);
     expect(settings.autoUpdateEnabled, isTrue);
+    expect(settings.smartAutoSelect, isTrue);
+    expect(settings.mobileProfile, isTrue);
+    expect(settings.russianTestUrl, kDefaultRussianTestUrl);
+    expect(settings.tlsFragment, isFalse);
     final json = buildHiddifySettingsJson(settings);
     expect(json, contains('"region":"ru"'));
     expect(json, isNot(contains('"route-rule"')));
     expect(json, contains('"default-proxy":"lowest"'));
+    expect(json, contains('"connection-test-url":"https://ya.ru/robots.txt"'));
+    expect(json, contains('"connection-test-urls":["https://ya.ru/robots.txt"]'));
+    expect(json, isNot(contains('"tls-tricks"')));
+    expect(urlTestIntervalSeconds(settings, android: false), 300);
+    expect(urlTestIntervalSeconds(settings, android: true), 60);
+    expect(
+      urlTestIntervalSeconds(
+        AppSettings(mobileProfile: false),
+        android: true,
+      ),
+      300,
+    );
   });
 
   test('all domains through proxy drops the RU region rules', () {
@@ -67,6 +83,10 @@ void main() {
     expect(restored.language, 'en');
     expect(restored.themeMode, 'dark');
     expect(restored.autoUpdateMinutes, 180);
+    expect(restored.smartAutoSelect, isTrue);
+    expect(restored.mobileProfile, isTrue);
+    expect(restored.russianTestUrl, kDefaultRussianTestUrl);
+    expect(restored.tlsFragment, isFalse);
 
     final old = AppSettings.fromJson({'themeMode': 'light'});
     expect(old.autoSelect, isTrue);
@@ -87,6 +107,23 @@ void main() {
 
     expect(AppSettings.fromJson({'autoUpdateMinutes': 0}).autoUpdateEnabled, isFalse);
     expect(AppSettings.fromJson({'autoUpdateMinutes': 1440}).autoUpdateMinutes, 1440);
+    expect(
+      AppSettings.fromJson({'russianTestUrl': 'ftp://bad'}).normalizedTestUrl,
+      kDefaultRussianTestUrl,
+    );
+    final resilient = AppSettings.fromJson({
+      'smartAutoSelect': false,
+      'mobileProfile': false,
+      'russianTestUrl': 'https://example.ru/check',
+      'tlsFragment': true,
+    });
+    expect(resilient.smartAutoSelect, isFalse);
+    expect(resilient.mobileProfile, isFalse);
+    expect(resilient.russianTestUrl, 'https://example.ru/check');
+    expect(resilient.tlsFragment, isTrue);
+    final dpiJson = buildHiddifySettingsJson(resilient);
+    expect(dpiJson, contains('"enable-fragment":true'));
+    expect(dpiJson, contains('"mixed-sni-case":true'));
   });
 
   test('merged profile prefixes tags uniquely', () {
@@ -294,6 +331,123 @@ void main() {
           bestDelay: 0,
         ),
         isFalse,
+      );
+    });
+
+    OutboundGroup qualityGroup() => OutboundGroup(
+          tag: 'lowest',
+          items: [
+            OutboundInfo(tag: 'low-ping', urlTestDelay: 20),
+            OutboundInfo(tag: 'fast-download', urlTestDelay: 90),
+            OutboundInfo(tag: 'udp-node', urlTestDelay: 25),
+            OutboundInfo(tag: 'failed', urlTestDelay: 0),
+          ],
+        );
+
+    test('quality ranking prefers real download speed over low ping', () {
+      final best = fastestAutoCandidate(
+        group: qualityGroup(),
+        nodeTags: {'low-ping', 'fast-download', 'udp-node', 'failed'},
+        downloadSpeeds: {
+          'low-ping': 50000,
+          'fast-download': 2000000,
+          'udp-node': 100000,
+        },
+        useQuality: true,
+      );
+      expect(best?.tag, 'fast-download');
+      expect(best?.measuredSpeed, isTrue);
+      expect(best?.speed, 2000000);
+    });
+
+    test('without speed data quality mode falls back to the lowest delay', () {
+      final best = fastestAutoCandidate(
+        group: qualityGroup(),
+        nodeTags: {'low-ping', 'fast-download', 'udp-node'},
+        useQuality: true,
+      );
+      expect(best?.tag, 'low-ping');
+      expect(best?.measuredSpeed, isFalse);
+    });
+
+    test('mobile profile requires a measured speed for UDP-only nodes', () {
+      final unverified = fastestAutoCandidate(
+        group: OutboundGroup(tag: 'lowest', items: [
+          OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
+          OutboundInfo(tag: 'tcp-node', urlTestDelay: 80),
+        ]),
+        nodeTags: {'udp-node', 'tcp-node'},
+        udpOnlyTags: {'udp-node'},
+        mobileProfile: true,
+      );
+      expect(unverified?.tag, 'tcp-node');
+      expect(
+        autoCandidateForTag(
+          group: OutboundGroup(tag: 'lowest', items: [
+            OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
+          ]),
+          tag: 'udp-node',
+          nodeTags: {'udp-node'},
+          udpOnlyTags: {'udp-node'},
+          mobileProfile: true,
+        ),
+        isNull,
+      );
+      final verified = fastestAutoCandidate(
+        group: OutboundGroup(tag: 'lowest', items: [
+          OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
+          OutboundInfo(tag: 'tcp-node', urlTestDelay: 80),
+        ]),
+        nodeTags: {'udp-node', 'tcp-node'},
+        downloadSpeeds: {'udp-node': 3000000},
+        udpOnlyTags: {'udp-node'},
+        mobileProfile: true,
+        useQuality: true,
+      );
+      expect(verified?.tag, 'udp-node');
+      expect(verified?.measuredSpeed, isTrue);
+    });
+
+    test('quality switch uses a 15 percent margin and replaces failed nodes', () {
+      AutoBestCandidate candidate(String tag, int delay, int speed) => (
+            tag: tag,
+            delay: delay,
+            speed: speed,
+            score: speed / (1 + delay / 1000),
+            measuredSpeed: speed > 0,
+          );
+      final current = candidate('current', 50, 1000000);
+      expect(
+        shouldSwitchAutoCandidate(
+          current: current,
+          best: candidate('best', 50, 1100000),
+          useQuality: true,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: current,
+          best: candidate('best', 50, 1200000),
+          useQuality: true,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: candidate('current', 50, 0),
+          best: candidate('best', 80, 100000),
+          useQuality: true,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: null,
+          best: candidate('best', 80, 100000),
+          useQuality: true,
+        ),
+        isTrue,
       );
     });
   });

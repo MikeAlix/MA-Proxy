@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -422,6 +423,14 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ],
                 ),
+              ),
+              const SizedBox(height: 20),
+              _SectionTitle(l.settingsResilience),
+              _ResilienceCard(
+                controller: controller,
+                l: l,
+                dark: dark,
+                android: android,
               ),
               const SizedBox(height: 20),
               _SectionTitle(l.settingsAbout),
@@ -1826,6 +1835,493 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ResilienceCard extends StatelessWidget {
+  const _ResilienceCard({
+    required this.controller,
+    required this.l,
+    required this.dark,
+    required this.android,
+  });
+
+  final AppController controller;
+  final L l;
+  final bool dark;
+  final bool android;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = controller.settings;
+    final divider = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Divider(height: 1, color: AppColors.border(dark)),
+    );
+    return SectionCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _ResilienceSwitchRow(
+            icon: Icons.speed_rounded,
+            title: l.settingsSmartAuto,
+            subtitle: l.settingsSmartAutoSubtitle,
+            value: settings.smartAutoSelect,
+            onChanged: (value) => runUiAction(
+              context,
+              () => controller.setSmartAutoSelect(value),
+            ),
+          ),
+          if (android) ...[
+            divider,
+            _ResilienceSwitchRow(
+              icon: Icons.signal_cellular_alt_rounded,
+              title: l.settingsMobileProfile,
+              subtitle: l.settingsMobileProfileSubtitle,
+              value: settings.mobileProfile,
+              onChanged: (value) => runUiAction(
+                context,
+                () => controller.setMobileProfile(value),
+              ),
+            ),
+          ],
+          divider,
+          _ResilienceSwitchRow(
+            icon: Icons.segment_rounded,
+            title: l.settingsTlsFragment,
+            subtitle: l.settingsTlsFragmentSubtitle,
+            value: settings.tlsFragment,
+            onChanged: (value) => runUiAction(
+              context,
+              () => controller.setTlsFragment(value),
+            ),
+          ),
+          divider,
+          _NavRow(
+            icon: Icons.link_rounded,
+            title: l.settingsRussianTestUrl,
+            subtitle: settings.normalizedTestUrl,
+            onTap: () => _editTestUrl(context, controller, l),
+          ),
+          divider,
+          _NavRow(
+            icon: Icons.monitor_heart_rounded,
+            title: l.settingsDiagnostics,
+            subtitle: l.settingsDiagnosticsSubtitle,
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => _DiagnosticsDialog(controller: controller, l: l),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResilienceSwitchRow extends StatelessWidget {
+  const _ResilienceSwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+      child: Row(
+        children: [
+          GradientIconTile(icon, size: 40, radius: 12),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppText.bodyFamily,
+                    fontFamilyFallback: AppText.fallback,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text(dark),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppText.bodyFamily,
+                    fontFamilyFallback: AppText.fallback,
+                    fontSize: 11.5,
+                    height: 1.32,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.muted(dark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            mouseCursor: SystemMouseCursors.click,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _editTestUrl(
+  BuildContext context,
+  AppController controller,
+  L l,
+) async {
+  final value = await showDialog<String>(
+    context: context,
+    builder: (_) => _TestUrlDialog(
+      initial: controller.settings.normalizedTestUrl,
+      l: l,
+    ),
+  );
+  if (value == null || !context.mounted) return;
+  await runUiAction(context, () => controller.setRussianTestUrl(value));
+}
+
+class _TestUrlDialog extends StatefulWidget {
+  const _TestUrlDialog({required this.initial, required this.l});
+
+  final String initial;
+  final L l;
+
+  @override
+  State<_TestUrlDialog> createState() => _TestUrlDialogState();
+}
+
+class _TestUrlDialogState extends State<_TestUrlDialog> {
+  late final TextEditingController _text;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final value = _text.text.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      setState(() => _error = widget.l.settingsRussianTestUrlHelp);
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.l.settingsRussianTestUrl),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.l.settingsRussianTestUrlHelp,
+              style: const TextStyle(fontSize: 12, height: 1.35),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _text,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                hintText: 'https://example.ru/check',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _apply(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(widget.l.cancel),
+        ),
+        FilledButton(
+          onPressed: _apply,
+          child: Text(widget.l.apply),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatSpeed(int? bytesPerSecond) {
+  if (bytesPerSecond == null || bytesPerSecond <= 0) return '—';
+  if (bytesPerSecond >= 1000000) {
+    return '${(bytesPerSecond / 1000000).toStringAsFixed(1)} МБ/с';
+  }
+  if (bytesPerSecond >= 1000) {
+    return '${(bytesPerSecond / 1000).round()} КБ/с';
+  }
+  return '$bytesPerSecond Б/с';
+}
+
+String _formatClock(DateTime? time) {
+  if (time == null) return '—';
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
+}
+
+class _DiagnosticsDialog extends StatelessWidget {
+  const _DiagnosticsDialog({required this.controller, required this.l});
+
+  final AppController controller;
+  final L l;
+
+  Widget _row(BuildContext context, String label, String value) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 132,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted(dark),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text(dark),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final width = MediaQuery.sizeOf(context).width > 480
+        ? 430.0
+        : (MediaQuery.sizeOf(context).width - 48).clamp(280.0, 430.0);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 660),
+        child: SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const GradientIconTile(Icons.monitor_heart_rounded, size: 36, radius: 10),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l.diagnosticsTitle,
+                        style: TextStyle(
+                          fontFamily: AppText.bodyFamily,
+                          fontFamilyFallback: AppText.fallback,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.text(dark),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: l.close,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: AnimatedBuilder(
+                      animation: controller,
+                      builder: (context, _) {
+                        final settings = controller.settings;
+                        final node = controller.displayedNode;
+                        final delay = node == null ? null : controller.delayFor(node.internalTag);
+                        final speed = node == null ? null : controller.downloadSpeedFor(node.internalTag);
+                        final sorted = [...controller.nodes]..sort((a, b) {
+                            final sa = controller.downloadSpeedFor(a.internalTag) ?? -1;
+                            final sb = controller.downloadSpeedFor(b.internalTag) ?? -1;
+                            if (sa != sb) return sb.compareTo(sa);
+                            return (controller.delayFor(a.internalTag) ?? 999999)
+                                .compareTo(controller.delayFor(b.internalTag) ?? 999999);
+                          });
+                        final network = switch (controller.networkType) {
+                          'wifi' => l.diagnosticsWifi,
+                          'cellular' => l.diagnosticsCellular,
+                          'ethernet' => l.diagnosticsEthernet,
+                          _ => l.diagnosticsOtherNetwork,
+                        };
+                        final lastSub = controller.lastSubscriptionUpdateAt;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (Platform.isAndroid)
+                              _row(context, l.diagnosticsNetwork, network),
+                            _row(
+                              context,
+                              l.diagnosticsMode,
+                              settings.smartAutoSelect
+                                  ? l.diagnosticsQualityOn
+                                  : l.diagnosticsQualityOff,
+                            ),
+                            if (Platform.isAndroid)
+                              _row(
+                                context,
+                                l.settingsMobileProfile,
+                                controller.mobileProfileActive
+                                    ? l.diagnosticsMobileActive
+                                    : l.diagnosticsMobileInactive,
+                              ),
+                            _row(context, l.diagnosticsCurrentServer, node?.name ?? l.diagnosticsNoData),
+                            _row(context, l.diagnosticsDelay, delay == null ? '—' : '$delay мс'),
+                            _row(context, l.diagnosticsDownloadSpeed, _formatSpeed(speed)),
+                            _row(context, l.diagnosticsTestUrl, settings.normalizedTestUrl),
+                            _row(context, l.diagnosticsLastQuality, _formatClock(controller.lastQualityRoundAt)),
+                            if (lastSub != null)
+                              _row(context, l.diagnosticsSubscription, _formatClock(lastSub)),
+                            if (controller.nextAutoUpdateRetryAt != null)
+                              _row(context, l.diagnosticsRetry, _formatClock(controller.nextAutoUpdateRetryAt)),
+                            if (controller.autoUpdateError != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                                child: Text(
+                                  controller.autoUpdateError!,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, color: AppColors.danger(dark)),
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            Divider(height: 1, color: AppColors.border(dark)),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${l.diagnosticsNodes} (${controller.nodes.length})',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.muted(dark),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            if (sorted.isEmpty)
+                              Text(l.diagnosticsNoData, style: const TextStyle(fontSize: 11.5)),
+                            for (final item in sorted.take(6))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      controller.delayFor(item.internalTag) == null
+                                          ? '—'
+                                          : '${controller.delayFor(item.internalTag)} мс',
+                                      style: TextStyle(fontSize: 11, color: AppColors.muted(dark)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 70,
+                                      child: Text(
+                                        _formatSpeed(controller.downloadSpeedFor(item.internalTag)),
+                                        textAlign: TextAlign.end,
+                                        style: TextStyle(fontSize: 11, color: AppColors.muted(dark)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 6),
+                            Text(
+                              l.diagnosticsSpeedSource,
+                              style: TextStyle(fontSize: 10, height: 1.3, color: AppColors.faint(dark)),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SoftButton(
+                  label: l.diagnosticsRefresh,
+                  icon: Icons.refresh_rounded,
+                  onPressed: controller.status == VpnStatus.connected
+                      ? () => unawaited(controller.refreshQualityNow())
+                      : null,
+                  expand: true,
+                  height: 40,
+                  fontSize: 12.5,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

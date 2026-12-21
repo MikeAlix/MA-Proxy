@@ -118,6 +118,17 @@ class AndroidBridge {
     }
   }
 
+  /// Current Android transport: `cellular`, `wifi`, `ethernet`, `vpn`,
+  /// `other` or `none`. When a VPN is active, the native side resolves the
+  /// underlying transport so the mobile profile follows mobile data.
+  static Future<String> getNetworkType() async {
+    try {
+      return await _invoke<String>('getNetworkType') ?? 'other';
+    } catch (_) {
+      return 'other';
+    }
+  }
+
   /// Stores the per-app allowlist consumed by `MaVpnService.openTun`.
   static Future<void> setPerApp({
     required bool enabled,

@@ -137,6 +137,9 @@ class AppController extends ChangeNotifier {
   bool _autoUpdateRunning = false;
   DateTime? _lastAutoUpdateCheckAt;
   String? _autoUpdateError;
+  Timer? _autoUpdateRetryTimer;
+  int _autoUpdateFailures = 0;
+  DateTime? _nextAutoUpdateRetryAt;
   bool _healthCheckRunning = false;
   bool _recovering = false;
   bool _recoveryScheduled = false;
@@ -164,6 +167,11 @@ class AppController extends ChangeNotifier {
   Timer? _autoBestTimer;
   String? _autoSelectedTag;
   bool _autoSelectInFlight = false;
+  final Map<String, int> _downloadSpeeds = {};
+  Timer? _qualityTimer;
+  DateTime? _lastQualityRoundAt;
+  String _networkType = 'other';
+  StreamSubscription<Map<String, dynamic>>? _networkEventsSub;
 
   L get _l => L(languageFromCode(settings.language));
 
@@ -175,6 +183,7 @@ class AppController extends ChangeNotifier {
 
   /// When the last auto/manual check finished in this session (null before).
   DateTime? get lastAutoUpdateCheckAt => _lastAutoUpdateCheckAt;
+  DateTime? get nextAutoUpdateRetryAt => _nextAutoUpdateRetryAt;
 
   /// Message of the last failed URL refresh (null when the last check was
   /// clean or did not run).
@@ -226,6 +235,10 @@ class AppController extends ChangeNotifier {
     await store.load();
     _rebuildNodes();
     engine.onExit.listen((_) => _onEngineExit());
+    if (Platform.isAndroid) {
+      _networkEventsSub ??= AndroidBridge.events.listen(_onAndroidBridgeEvent);
+      unawaited(refreshAndroidNetworkType());
+    }
     // The environment hook lets integration checks drive the controller
     // without touching the real scheduled task.
     if (Platform.environment['MA_PROXY_NO_AUTOSTART'] != '1') {
@@ -241,6 +254,40 @@ class AppController extends ChangeNotifier {
       await refreshAndroidPermissions();
     }
     notifyListeners();
+  }
+
+  void _onAndroidBridgeEvent(Map<String, dynamic> event) {
+    if (event['event'] == 'networkChanged') {
+      _setNetworkType(event['transport']?.toString() ?? 'other');
+    }
+  }
+
+  Future<void> refreshAndroidNetworkType() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final type = await AndroidBridge.getNetworkType();
+      if (type.isNotEmpty) _setNetworkType(type);
+    } catch (_) {
+      // Network-type detection is best-effort; selection still works.
+    }
+  }
+
+  void _setNetworkType(String transport) {
+    final next = transport.trim().isEmpty ? 'other' : transport.trim();
+    if (next == _networkType) return;
+    _networkType = next;
+    // A speed measured on the previous network is not evidence for the new
+    // one. URL tests also need to run immediately after a handover.
+    _downloadSpeeds.clear();
+    _lastQualityRoundAt = null;
+    notifyListeners();
+    if (status != VpnStatus.connected) return;
+    final tags = [for (final node in nodes) node.internalTag];
+    if (tags.isNotEmpty) {
+      unawaited(engine.requestUrlTest(tags).catchError((Object _) {}));
+    }
+    _scheduleAutoBestSelection(delay: const Duration(milliseconds: 350));
+    _scheduleQualityRound(delay: const Duration(seconds: 2));
   }
 
   Future<void> _loadSettings() async {
@@ -314,6 +361,18 @@ class AppController extends ChangeNotifier {
 
   bool get isConnected => status == VpnStatus.connected;
   bool get isBusy => status == VpnStatus.connecting || status == VpnStatus.disconnecting;
+  String get networkType => _networkType;
+  bool get isCellularNetwork =>
+      Platform.isAndroid && _networkType == 'cellular';
+  bool get mobileProfileActive =>
+      Platform.isAndroid && settings.mobileProfile && isCellularNetwork;
+  int? downloadSpeedFor(String tag) => _downloadSpeeds[tag];
+  DateTime? get lastQualityRoundAt => _lastQualityRoundAt;
+  Set<String> get _udpOnlyNodeTags => {
+        for (final node in nodes)
+          if (udpOnlyProtocols.contains(node.type.toLowerCase()))
+            node.internalTag,
+      };
 
   VpnNode? get automaticBestNode => _nodeByTag[_autoBestTag()];
   VpnNode? get manualNode => _nodeByTag[manualNodeTag];
@@ -997,6 +1056,10 @@ class AppController extends ChangeNotifier {
 
   void _cancelRuntimeListeners() {
     _resetAutoSelectionState();
+    _qualityTimer?.cancel();
+    _qualityTimer = null;
+    _downloadSpeeds.clear();
+    _lastQualityRoundAt = null;
     unawaited(_groupsSub?.cancel());
     unawaited(_mainGroupsSub?.cancel());
     unawaited(_systemSub?.cancel());
@@ -1012,7 +1075,20 @@ class AppController extends ChangeNotifier {
         final tag = item.tag;
         if (tag.isEmpty) continue;
         if (item.type.isNotEmpty) _typeLabels[tag] = item.type;
-        if (item.urlTestDelay > 0) _delays[tag] = item.urlTestDelay;
+        if (item.urlTestDelay > 0 && item.urlTestDelay < autoBestMaxDelayMs) {
+          _delays[tag] = item.urlTestDelay;
+        } else {
+          _delays.remove(tag);
+        }
+        // Real transfer results (Hiddify SpeedTest) are fresh only while not
+        // cached from an earlier run and not still queued/running.
+        if (!item.downloadTesting && !item.downloadQueued) {
+          if (!item.downloadSpeedCached && item.downloadSpeed > 0) {
+            _downloadSpeeds[tag] = item.downloadSpeed.toInt();
+          } else {
+            _downloadSpeeds.remove(tag);
+          }
+        }
       }
     }
     if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
@@ -1025,6 +1101,8 @@ class AppController extends ChangeNotifier {
     _autoBestTimer?.cancel();
     _autoBestTimer = null;
     _autoSelectedTag = null;
+    _qualityTimer?.cancel();
+    _qualityTimer = null;
   }
 
   /// Coalesce the burst of URL-test group updates into one selection pass.
@@ -1043,15 +1121,16 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  /// MA Proxy chooses the concrete node with the lowest measured delay instead
-  /// of only pointing the selector at Hiddify's `lowest` balancer.
+  /// MA Proxy chooses the concrete best node instead of only pointing the
+  /// selector at Hiddify's `lowest` balancer.
   ///
   /// Hiddify-core 6.1.0 keeps the first node that answers a real ping for 30 s
   /// (balancer `minStay`), even when another node is faster. During startup
   /// that makes the provisional first responder the server users see. The
-  /// group's node delays are already fresh/updated by monitoring, so selecting
-  /// the minimum here bypasses that hold. Later updates use a small tolerance
-  /// to avoid reconnecting on ping jitter.
+  /// group's node delays are already fresh/updated by monitoring. With quality
+  /// mode on, a fresh download speed (Hiddify SpeedTest) beats latency alone;
+  /// on cellular, UDP-only nodes need such a measurement to be eligible. Later
+  /// updates use small hysteresis margins to avoid reconnecting on jitter.
   Future<void> _applyFastestAutoBest() async {
     if (!settings.autoSelect ||
         !autoMode ||
@@ -1061,18 +1140,33 @@ class AppController extends ChangeNotifier {
       return;
     }
     final lowest = _groups['lowest'];
+    final nodeTags = _nodeByTag.keys.toSet();
+    final udpOnlyTags = _udpOnlyNodeTags;
+    final mobile = mobileProfileActive;
+    final useQuality = settings.smartAutoSelect;
     final best = fastestAutoCandidate(
       group: lowest,
-      nodeTags: _nodeByTag.keys.toSet(),
+      nodeTags: nodeTags,
+      downloadSpeeds: _downloadSpeeds,
+      udpOnlyTags: udpOnlyTags,
+      mobileProfile: mobile,
+      useQuality: useQuality,
     );
     if (best == null) return;
     final currentTag = _autoSelectedTag;
-    final currentDelay = autoCandidateDelay(lowest, currentTag);
-    if (!shouldSwitchAutoBest(
-      currentTag: currentTag,
-      currentDelay: currentDelay,
-      bestTag: best.tag,
-      bestDelay: best.delay,
+    final current = autoCandidateForTag(
+      group: lowest,
+      tag: currentTag,
+      nodeTags: nodeTags,
+      downloadSpeeds: _downloadSpeeds,
+      udpOnlyTags: udpOnlyTags,
+      mobileProfile: mobile,
+      useQuality: useQuality,
+    );
+    if (!shouldSwitchAutoCandidate(
+      current: current,
+      best: best,
+      useQuality: useQuality,
     )) {
       return;
     }
@@ -1091,6 +1185,74 @@ class AppController extends ChangeNotifier {
     } finally {
       _autoSelectInFlight = false;
     }
+  }
+
+  Duration get _qualityRoundInterval => mobileProfileActive
+      ? const Duration(minutes: 5)
+      : const Duration(minutes: 15);
+
+  /// Runs Hiddify's real download SpeedTest for the fastest URL-test candidates.
+  /// URL tests stay cheap and frequent (60 s on Android); the transfer probe is
+  /// heavier, so it is throttled and capped at six nodes plus the current one.
+  void _scheduleQualityRound({Duration? delay}) {
+    _qualityTimer?.cancel();
+    _qualityTimer = null;
+    if (!settings.autoSelect ||
+        !autoMode ||
+        !settings.smartAutoSelect ||
+        status != VpnStatus.connected) {
+      return;
+    }
+    _qualityTimer = Timer(delay ?? _qualityRoundInterval, () {
+      _qualityTimer = null;
+      unawaited(_startQualityRound());
+    });
+  }
+
+  Future<void> _startQualityRound() async {
+    if (!settings.autoSelect ||
+        !autoMode ||
+        !settings.smartAutoSelect ||
+        status != VpnStatus.connected) {
+      return;
+    }
+    final lowest = _groups['lowest'];
+    if (lowest == null) {
+      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      return;
+    }
+    final items = lowest.items
+        .where((item) =>
+            _nodeByTag.containsKey(item.tag) &&
+            item.urlTestDelay > 0 &&
+            item.urlTestDelay < autoBestMaxDelayMs)
+        .toList()
+      ..sort((a, b) => a.urlTestDelay.compareTo(b.urlTestDelay));
+    final tags = <String>[];
+    for (final item in items) {
+      if (tags.length >= 6) break;
+      if (!tags.contains(item.tag)) tags.add(item.tag);
+    }
+    final current = _autoSelectedTag;
+    if (current != null &&
+        _nodeByTag.containsKey(current) &&
+        !tags.contains(current)) {
+      tags.add(current);
+    }
+    if (tags.isEmpty) {
+      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      return;
+    }
+    _lastQualityRoundAt = DateTime.now();
+    for (final tag in tags) {
+      unawaited(
+        engine
+            .requestDownloadTest(tag, size: 128 * 1024)
+            .catchError((Object _) {}),
+      );
+    }
+    notifyListeners();
+    _scheduleQualityRound();
   }
 
   Future<void> _applyInitialSelection() async {
@@ -1122,6 +1284,7 @@ class AppController extends ChangeNotifier {
       // Let the first batch of URL-test results arrive, then replace the
       // provisional lowest-group pick with the actual fastest measured node.
       _scheduleAutoBestSelection(delay: const Duration(milliseconds: 900));
+      _scheduleQualityRound(delay: const Duration(seconds: 3));
     }
   }
 
@@ -1142,6 +1305,7 @@ class AppController extends ChangeNotifier {
         }
       }
       _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
+      _scheduleQualityRound(delay: const Duration(seconds: 2));
     }
   }
 
@@ -1184,6 +1348,23 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// Manual "check now" from Diagnostics: re-test URL availability and queue a
+  /// fresh real-transfer probe for auto-best candidates.
+  Future<void> refreshQualityNow() async {
+    if (status != VpnStatus.connected || nodes.isEmpty) return;
+    final tags = [for (final node in nodes) node.internalTag];
+    try {
+      await engine.requestUrlTest(tags);
+    } catch (_) {
+      // Diagnostics is best-effort; the regular interval will retry.
+    }
+    if (settings.autoSelect && autoMode) {
+      _scheduleAutoBestSelection(delay: const Duration(seconds: 1));
+      _scheduleQualityRound(delay: const Duration(seconds: 2));
+    }
+    notifyListeners();
   }
 
   void _rebuildNodes() {
@@ -1436,10 +1617,60 @@ class AppController extends ChangeNotifier {
         }
         if (enabled) {
           _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
+          _scheduleQualityRound(delay: const Duration(seconds: 2));
         }
         notifyListeners();
       }
     }
+  }
+
+  Future<void> setSmartAutoSelect(bool enabled) async {
+    if (settings.smartAutoSelect == enabled) return;
+    settings.smartAutoSelect = enabled;
+    await _saveSettings();
+    if (!enabled) _downloadSpeeds.clear();
+    notifyListeners();
+    if (status == VpnStatus.connected && settings.autoSelect && autoMode) {
+      if (enabled) {
+        _scheduleQualityRound(delay: const Duration(seconds: 1));
+      }
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 300));
+    }
+  }
+
+  Future<void> setMobileProfile(bool enabled) async {
+    if (settings.mobileProfile == enabled) return;
+    settings.mobileProfile = enabled;
+    await _saveSettings();
+    notifyListeners();
+    if (Platform.isAndroid) {
+      // url-test-interval changes between 60 s (profile on) and 300 s.
+      await _settingsChanged(reconnect: true);
+      return;
+    }
+    if (status == VpnStatus.connected && settings.autoSelect && autoMode) {
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 300));
+      _scheduleQualityRound(delay: const Duration(seconds: 1));
+    }
+  }
+
+  Future<void> setRussianTestUrl(String value) async {
+    final trimmed = value.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      throw CoreException('Укажите корректный http(s)-адрес проверки');
+    }
+    if (settings.russianTestUrl == trimmed) return;
+    settings.russianTestUrl = trimmed;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> setTlsFragment(bool enabled) async {
+    if (settings.tlsFragment == enabled) return;
+    settings.tlsFragment = enabled;
+    await _settingsChanged(reconnect: true);
   }
 
   /// 'ruDirect' keeps Russian sites direct; 'allProxy' sends every domain
@@ -1505,12 +1736,33 @@ class AppController extends ChangeNotifier {
     _autoUpdateStartupTimer = null;
     _autoUpdateImmediateTimer?.cancel();
     _autoUpdateImmediateTimer = null;
+    _autoUpdateRetryTimer?.cancel();
+    _autoUpdateRetryTimer = null;
+    _nextAutoUpdateRetryAt = null;
+    _autoUpdateFailures = 0;
     final minutes = settings.autoUpdateMinutes;
     if (minutes <= 0) return;
     _autoUpdateTimer = Timer.periodic(
       Duration(minutes: minutes),
       (_) => unawaited(_autoUpdateTick()),
     );
+  }
+
+  /// Keeps the last good subscription on failure and retries with a bounded
+  /// exponential backoff instead of waiting a whole refresh interval.
+  void _scheduleAutoUpdateRetry() {
+    _autoUpdateRetryTimer?.cancel();
+    _autoUpdateRetryTimer = null;
+    if (settings.autoUpdateMinutes <= 0) return;
+    const delays = [2, 5, 10, 20, 30];
+    final index = (_autoUpdateFailures - 1).clamp(0, delays.length - 1);
+    final wait = Duration(minutes: delays[index]);
+    _nextAutoUpdateRetryAt = DateTime.now().add(wait);
+    _autoUpdateRetryTimer = Timer(wait, () {
+      _autoUpdateRetryTimer = null;
+      _nextAutoUpdateRetryAt = null;
+      unawaited(_autoUpdateTick());
+    });
   }
 
   /// Hourly (or per Settings interval) background refresh of URL
@@ -1577,6 +1829,15 @@ class AppController extends ChangeNotifier {
       if (changedAny) _rebuildNodes();
       _lastAutoUpdateCheckAt = DateTime.now();
       _autoUpdateError = failure;
+      if (failure == null) {
+        _autoUpdateFailures = 0;
+        _autoUpdateRetryTimer?.cancel();
+        _autoUpdateRetryTimer = null;
+        _nextAutoUpdateRetryAt = null;
+      } else if (checkStale) {
+        _autoUpdateFailures++;
+        _scheduleAutoUpdateRetry();
+      }
       notifyListeners();
       if (changedActive &&
           status == VpnStatus.connected &&
@@ -1594,6 +1855,10 @@ class AppController extends ChangeNotifier {
       // next timer tick tries again.
       _lastAutoUpdateCheckAt = DateTime.now();
       _autoUpdateError = '$error';
+      if (checkStale) {
+        _autoUpdateFailures++;
+        _scheduleAutoUpdateRetry();
+      }
       notifyListeners();
     } finally {
       _autoUpdateRunning = false;
@@ -1641,6 +1906,9 @@ class AppController extends ChangeNotifier {
     _autoUpdateStartupTimer = null;
     _autoUpdateImmediateTimer?.cancel();
     _autoUpdateImmediateTimer = null;
+    _autoUpdateRetryTimer?.cancel();
+    _autoUpdateRetryTimer = null;
+    _nextAutoUpdateRetryAt = null;
     _idleShutdownTimer?.cancel();
     _idleShutdownTimer = null;
     _trafficTimer?.cancel();
@@ -1651,6 +1919,10 @@ class AppController extends ChangeNotifier {
     _watchdogTimer = null;
     _pingStateTimer?.cancel();
     _pingStateTimer = null;
+    _qualityTimer?.cancel();
+    _qualityTimer = null;
+    unawaited(_networkEventsSub?.cancel());
+    _networkEventsSub = null;
     try {
       await engine.shutdown().timeout(const Duration(seconds: 9));
     } catch (_) {

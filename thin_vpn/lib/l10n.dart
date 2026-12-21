@@ -209,8 +209,60 @@ class L {
       );
   String get addApp => _t('Добавить приложение', 'Add application');
   String get removeAppTooltip => _t('Убрать', 'Remove');
+  String get settingsResilience => _t('Устойчивость', 'Resilience');
+  String get settingsSmartAuto => _t('Качественный автовыбор', 'Quality auto-select');
+  String get settingsSmartAutoSubtitle => _t(
+        'Учитывать реальную скорость загрузки, а не только пинг',
+        'Use real download speed, not only ping',
+      );
+  String get settingsMobileProfile => _t('Мобильный профиль', 'Mobile profile');
+  String get settingsMobileProfileSubtitle => _t(
+        'На мобильной сети: TCP/TLS в приоритете, проверка каждые 60 с',
+        'On cellular: prefer TCP/TLS, test every 60 s',
+      );
+  String get settingsRussianTestUrl => _t('Адрес проверки (Россия)', 'Test address (Russia)');
+  String get settingsRussianTestUrlHelp => _t(
+        'HTTPS-адрес, доступный из России. Используется для проверки доступности серверов.',
+        'An HTTPS address reachable from Russia, used for server availability checks.',
+      );
+  String get settingsTlsFragment => _t('TLS-фрагментация (DPI)', 'TLS fragmentation (DPI)');
+  String get settingsTlsFragmentSubtitle => _t(
+        'Экспериментально: дробление TLS и mixed-case SNI',
+        'Experimental: split TLS and mixed-case SNI',
+      );
+  String get settingsDiagnostics => _t('Диагностика', 'Diagnostics');
+  String get settingsDiagnosticsSubtitle => _t(
+        'Текущие задержки, скорости и сеть',
+        'Current delays, speeds and network',
+      );
+  String get diagnosticsTitle => _t('Диагностика', 'Diagnostics');
+  String get diagnosticsNetwork => _t('Сеть', 'Network');
+  String get diagnosticsWifi => _t('Wi-Fi', 'Wi-Fi');
+  String get diagnosticsCellular => _t('Мобильная сеть', 'Cellular');
+  String get diagnosticsEthernet => _t('Ethernet', 'Ethernet');
+  String get diagnosticsOtherNetwork => _t('Другая сеть', 'Other network');
+  String get diagnosticsMode => _t('Автовыбор', 'Auto-select');
+  String get diagnosticsCurrentServer => _t('Текущий сервер', 'Current server');
+  String get diagnosticsDelay => _t('Задержка', 'Delay');
+  String get diagnosticsDownloadSpeed => _t('Скорость загрузки', 'Download speed');
+  String get diagnosticsTestUrl => _t('Адрес проверки', 'Test address');
+  String get diagnosticsNodes => _t('Узлы', 'Nodes');
+  String get diagnosticsNoData => _t('Нет данных', 'No data');
+  String get diagnosticsLastQuality => _t('Скоростная проверка', 'Speed probe');
+  String get diagnosticsSubscription => _t('Подписка', 'Subscription');
+  String get diagnosticsUpdated => _t('Обновлена', 'Updated');
+  String get diagnosticsRetry => _t('Повтор обновления', 'Retry update');
+  String get diagnosticsRefresh => _t('Проверить сейчас', 'Check now');
+  String get diagnosticsQualityOn => _t('По скорости и задержке', 'Speed and latency');
+  String get diagnosticsQualityOff => _t('По задержке', 'Latency only');
+  String get diagnosticsMobileActive => _t('активен', 'active');
+  String get diagnosticsMobileInactive => _t('выключен', 'off');
+  String get diagnosticsSpeedSource => _t(
+        'Скорость: speed.cloudflare.com · URL-проверка: российский адрес',
+        'Speed: speed.cloudflare.com · URL check: Russian address',
+      );
   String get settingsAbout => _t('О программе', 'About');
-  String get aboutVersion => _t('Версия 1.2.2 · движок Hiddify-core 6.1.0', 'Version 1.2.2 · Hiddify-core 6.1.0 engine');
+  String get aboutVersion => _t('Версия 1.3.0 · движок Hiddify-core 6.1.0', 'Version 1.3.0 · Hiddify-core 6.1.0 engine');
   String get aboutSubtitle => _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');
   String get openDataFolderSubtitle => _t('Профили, настройки и логи ядра', 'Profiles, settings and core logs');

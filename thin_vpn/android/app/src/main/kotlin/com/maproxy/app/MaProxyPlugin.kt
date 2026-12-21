@@ -10,6 +10,10 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -188,6 +192,8 @@ class MaProxyPlugin :
 
     private var pendingStartResult: MethodChannel.Result? = null
     private var startTimeout: Runnable? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastNetworkType: String? = null
 
     // ------------------------------------------------------------------ FlutterPlugin
 
@@ -195,6 +201,7 @@ class MaProxyPlugin :
         val app = binding.applicationContext
         ctx = app
         MaPlatform.init(app)
+        startNetworkMonitoring(app)
         active = this
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
@@ -219,7 +226,86 @@ class MaProxyPlugin :
         eventsChannel = null
         eventSink = null
         if (active === this) active = null
+        ctx?.let { stopNetworkMonitoring(it) }
         ctx = null
+    }
+
+    private fun transportOf(caps: NetworkCapabilities?): String {
+        if (caps == null) return "none"
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+            else -> "other"
+        }
+    }
+
+    /**
+     * When MA Proxy's own VPN is the active network, Android reports its
+     * transport as VPN. Look through the other networks for the underlying
+     * mobile/Wi-Fi transport so the mobile profile follows real mobile data.
+     */
+    private fun networkTypeFor(c: Context): String {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return "other"
+        val activeType = transportOf(cm.getNetworkCapabilities(cm.activeNetwork))
+        if (activeType == "cellular" || activeType == "wifi" || activeType == "ethernet") {
+            return activeType
+        }
+        try {
+            for (network in cm.allNetworks) {
+                val caps = cm.getNetworkCapabilities(network) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                val type = transportOf(caps)
+                if (type == "cellular" || type == "wifi" || type == "ethernet") return type
+            }
+        } catch (_: SecurityException) {
+            // ACCESS_NETWORK_STATE is declared; keep "vpn"/"other" on odd ROMs.
+        }
+        return activeType
+    }
+
+    private fun publishNetworkTypeIfChanged(app: Context) {
+        val next = networkTypeFor(app)
+        if (next == lastNetworkType) return
+        lastNetworkType = next
+        sendEvent(mapOf("event" to "networkChanged", "transport" to next))
+    }
+
+    private fun startNetworkMonitoring(app: Context) {
+        stopNetworkMonitoring(app)
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        lastNetworkType = networkTypeFor(app)
+        try {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    main.post { publishNetworkTypeIfChanged(app) }
+                }
+
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    main.post { publishNetworkTypeIfChanged(app) }
+                }
+
+                override fun onLost(network: Network) {
+                    main.post { publishNetworkTypeIfChanged(app) }
+                }
+            }
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        } catch (e: Throwable) {
+            Log.w(TAG, "network callback unavailable: ${e.message}")
+        }
+    }
+
+    private fun stopNetworkMonitoring(app: Context) {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching { cm.unregisterNetworkCallback(callback) }
     }
 
     private fun sendEvent(event: Map<String, Any?>) {
@@ -271,6 +357,7 @@ class MaProxyPlugin :
             "startVpn" -> startVpn(call, result)
             "stopVpn" -> stopVpn(result)
             "isVpnRunning" -> result.success(MaVpnService.isRunning())
+            "getNetworkType" -> result.success(ctx?.let { networkTypeFor(it) } ?: "other")
             "setPerApp" -> setPerApp(call, result)
             "listApps" -> listApps(result)
             "isIgnoringBatteryOptimizations" -> result.success(isIgnoringBatteryOptimizations())
