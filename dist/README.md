@@ -1,13 +1,13 @@
-# MA Proxy 1.3.0 — готовые сборки
+# MA Proxy 1.3.1 — готовые сборки
 
 Содержимое папки:
 
-- `MA-Proxy-portable-win64.zip` — Windows portable, версия `1.3.0+8`;
-- `MA-Proxy-android-1.3.0-arm64.apk` — основной Android APK (arm64-v8a, `versionCode 2008`);
-- `MA-Proxy-android-1.3.0-universal.apk` — Android APK для arm64-v8a + armeabi-v7a;
+- `MA-Proxy-portable-win64.zip` — Windows portable, версия `1.3.1+9`;
+- `MA-Proxy-android-1.3.1-arm64.apk` — основной Android APK (arm64-v8a, `versionCode 2009`);
+- `MA-Proxy-android-1.3.1-universal.apk` — Android APK для arm64-v8a + armeabi-v7a;
 - `install-android.bat` — помощник установки через ADB;
-- `RELEASE-1.3.0.md`, `RELEASE-ANDROID-1.3.0.md` — состав, проверки и ограничения текущей версии;
-- `RELEASE-1.2.2.md`, `RELEASE-ANDROID-1.2.2.md` и более старые release-notes/APK — архив;
+- `RELEASE-1.3.1.md`, `RELEASE-ANDROID-1.3.1.md` — состав, проверки и ограничения текущей версии;
+- release-notes и APK предыдущих версий — архив;
 - `SHA256SUMS.txt` — контрольные суммы текущих файлов.
 
 Бинарники (ZIP/APK) исключены из Git как генерируемый результат; release-notes,

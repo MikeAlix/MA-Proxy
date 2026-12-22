@@ -13,11 +13,12 @@ enum AutostartFailure { accessDenied, unknown }
 ///    the app elevated without a UAC prompt and is written as XML so it can
 ///    run on battery power and is never stopped by the Task Scheduler's
 ///    default 72-hour execution limit.
-/// 2. A `MA Proxy.cmd` launcher in the user's Startup folder.  It makes the
-///    entry visible in Windows' "Startup apps" / Task Manager list and asks
-///    Task Scheduler to run the task (falling back to starting the exe if the
-///    task is unavailable).  If both the logon trigger and the launcher fire,
-///    the single-instance code in `main.dart` exits the duplicate quietly.
+/// 2. A `MA Proxy.lnk` shortcut in the user's Startup folder, carrying the
+///    MAProxy.exe icon.  It makes the entry visible (and correctly branded) in
+///    Windows' "Startup apps" / Task Manager list and asks Task Scheduler to
+///    run the task.  If Task Scheduler is unavailable, the shortcut starts the
+///    exe directly.  If both the logon trigger and the launcher fire, the
+///    single-instance code in `main.dart` exits the duplicate quietly.
 ///
 /// If Task Scheduler refuses the task (for example from a sandboxed folder),
 /// the launcher starts the exe directly and the HKCU Run key is the last
@@ -27,7 +28,10 @@ class WindowsAutostart {
   static const taskName = 'MA Proxy Autostart';
   static const runKey = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
   static const runValue = 'MA Proxy';
-  static const startupFileName = 'MA Proxy.cmd';
+  static const startupFileName = 'MA Proxy.lnk';
+  static const legacyStartupFileName = 'MA Proxy.cmd';
+  static const startupApprovedKey =
+      r'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder';
 
   static String? lastError;
   static AutostartFailure? lastFailure;
@@ -40,6 +44,8 @@ class WindowsAutostart {
   static String get _schtasks => '$_systemRoot\\System32\\schtasks.exe';
   static String get _reg => '$_systemRoot\\System32\\reg.exe';
   static String get _whoami => '$_systemRoot\\System32\\whoami.exe';
+  static String get _powershell =>
+      '$_systemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
 
   static Future<bool> apply(bool enabled, String exePath) async {
     lastError = null;
@@ -320,7 +326,7 @@ class WindowsAutostart {
   // ---------------------------------------------------------------------------
   // Startup folder launcher and HKCU Run key
 
-  static File? _startupFile() {
+  static File? _startupFileFor(String name) {
     final appData = Platform.environment['APPDATA'];
     if (appData == null || appData.isEmpty) return null;
     return File(
@@ -331,33 +337,99 @@ class WindowsAutostart {
         'Start Menu',
         'Programs',
         'Startup',
-        startupFileName,
+        name,
       ),
     );
   }
+
+  static File? _startupFile() => _startupFileFor(startupFileName);
+
+  static File? _legacyStartupFile() => _startupFileFor(legacyStartupFileName);
 
   static Future<bool> _writeStartupLauncher(
     String exePath, {
     required bool viaTask,
   }) async {
+    File? script;
     try {
       final file = _startupFile();
       if (file == null) return false;
       await file.parent.create(recursive: true);
-      final content = viaTask
-          ? '@echo off\r\n'
-              '"%SystemRoot%\\System32\\schtasks.exe" /Run /TN "$taskName" >nul 2>&1\r\n'
-              'if errorlevel 1 start "" "$exePath" --autostart\r\n'
-          : '@echo off\r\nstart "" "$exePath" --autostart\r\n';
-      if (await file.exists()) {
-        final existing = await file.readAsString();
-        if (existing == content) return true;
+      // A .cmd launcher has no icon of its own, so Windows Startup apps showed
+      // a blank generic file icon. A .lnk can carry MAProxy.exe's icon while
+      // still targeting the elevated scheduled task (or the exe as fallback).
+      script = File(
+        p.join(
+          Directory.systemTemp.path,
+          'ma_proxy_shortcut_${DateTime.now().microsecondsSinceEpoch}.ps1',
+        ),
+      );
+      await script.writeAsString(
+        [
+          r"$ErrorActionPreference = 'Stop'",
+          r'$shell = New-Object -ComObject WScript.Shell',
+          r'$shortcut = $shell.CreateShortcut($env:MA_PROXY_LNK)',
+          r'$shortcut.TargetPath = $env:MA_PROXY_TARGET',
+          r'$shortcut.Arguments = $env:MA_PROXY_ARGS',
+          r'$shortcut.WorkingDirectory = $env:MA_PROXY_WORKDIR',
+          r'$shortcut.IconLocation = $env:MA_PROXY_ICON',
+          r'$shortcut.WindowStyle = [int]$env:MA_PROXY_WINDOWSTYLE',
+          r"$shortcut.Description = 'MA Proxy'",
+          r'$shortcut.Save()',
+        ].join('\r\n'),
+        flush: true,
+      );
+      final result = await _run(
+        _powershell,
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          script.path,
+        ],
+        environment: {
+          'MA_PROXY_LNK': file.path,
+          'MA_PROXY_TARGET': viaTask ? _schtasks : exePath,
+          'MA_PROXY_ARGS': viaTask ? '/Run /TN "$taskName"' : '--autostart',
+          'MA_PROXY_WORKDIR': p.dirname(exePath),
+          'MA_PROXY_ICON': '$exePath,0',
+          'MA_PROXY_WINDOWSTYLE': viaTask ? '7' : '1',
+        },
+        timeout: const Duration(seconds: 20),
+      );
+      if (result.exit != 0 ||
+          !await file.exists() ||
+          await file.length() == 0) {
+        _lastOut = result.text;
+        return false;
       }
-      await file.writeAsString(content, flush: true);
+      // Migrate the old 1.2.x/1.3.0 Startup-folder .cmd launcher away.
+      await _deleteLegacyStartupEntry();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _lastOut = '$error';
       return false;
+    } finally {
+      try {
+        if (script != null && await script.exists()) await script.delete();
+      } catch (_) {}
     }
+  }
+
+  static Future<void> _deleteStartupApprovedValue(String name) async {
+    try {
+      await _run(_reg, ['delete', startupApprovedKey, '/v', name, '/f']);
+    } catch (_) {}
+  }
+
+  static Future<void> _deleteLegacyStartupEntry() async {
+    try {
+      final file = _legacyStartupFile();
+      if (file != null && await file.exists()) await file.delete();
+    } catch (_) {}
+    await _deleteStartupApprovedValue(legacyStartupFileName);
   }
 
   static Future<void> _deleteStartupEntry() async {
@@ -365,6 +437,8 @@ class WindowsAutostart {
       final file = _startupFile();
       if (file != null && await file.exists()) await file.delete();
     } catch (_) {}
+    await _deleteLegacyStartupEntry();
+    await _deleteStartupApprovedValue(startupFileName);
   }
 
   static Future<bool> _addRunValue(String exePath) async {
@@ -394,7 +468,10 @@ class WindowsAutostart {
 
   static Future<({int exit, String text})> _run(
     String exe,
-    List<String> args,
+    List<String> args, {
+    Map<String, String>? environment,
+    Duration timeout = const Duration(seconds: 15),
+  }
   ) async {
     try {
       final result = await Process.run(
@@ -403,7 +480,8 @@ class WindowsAutostart {
         runInShell: false,
         stdoutEncoding: null,
         stderrEncoding: null,
-      ).timeout(const Duration(seconds: 15));
+        environment: environment,
+      ).timeout(timeout);
       final stdout = _decode(result.stdout);
       final stderr = _decode(result.stderr);
       final text = [
