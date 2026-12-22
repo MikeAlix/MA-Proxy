@@ -128,6 +128,19 @@ class WindowsAutostart {
     }
   }
 
+  /// Asks Task Scheduler to run the elevated logon task. Used by the
+  /// non-elevated Startup-folder shortcut: the app manifest is asInvoker so
+  /// Task Manager can show MAProxy.exe's name/icon, and the shortcut process
+  /// delegates the actual elevated launch to the existing task.
+  static Future<bool> runScheduledTask() async {
+    final result = await _run(
+      _schtasks,
+      ['/Run', '/TN', taskName],
+      timeout: const Duration(seconds: 10),
+    );
+    return result.exit == 0;
+  }
+
   static Future<void> _finishTaskSetup(String exePath) async {
     final launcherOk = await _writeStartupLauncher(exePath, viaTask: true);
     usedStartupEntry = launcherOk;
@@ -355,9 +368,11 @@ class WindowsAutostart {
       final file = _startupFile();
       if (file == null) return false;
       await file.parent.create(recursive: true);
-      // A .cmd launcher has no icon of its own, so Windows Startup apps showed
-      // a blank generic file icon. A .lnk can carry MAProxy.exe's icon while
-      // still targeting the elevated scheduled task (or the exe as fallback).
+      // The shortcut must target MAProxy.exe itself: Task Manager displays the
+      // target's name/icon, not the .lnk filename. A shortcut to schtasks.exe
+      // therefore appeared as "schtasks" with a generic icon. The asInvoker
+      // exe sees --autostart without elevation and delegates to the scheduled
+      // task; the fallback shortcut passes --autostart-direct and self-elevates.
       script = File(
         p.join(
           Directory.systemTemp.path,
@@ -391,11 +406,11 @@ class WindowsAutostart {
         ],
         environment: {
           'MA_PROXY_LNK': file.path,
-          'MA_PROXY_TARGET': viaTask ? _schtasks : exePath,
-          'MA_PROXY_ARGS': viaTask ? '/Run /TN "$taskName"' : '--autostart',
+          'MA_PROXY_TARGET': exePath,
+          'MA_PROXY_ARGS': viaTask ? '--autostart' : '--autostart --autostart-direct',
           'MA_PROXY_WORKDIR': p.dirname(exePath),
           'MA_PROXY_ICON': '$exePath,0',
-          'MA_PROXY_WINDOWSTYLE': viaTask ? '7' : '1',
+          'MA_PROXY_WINDOWSTYLE': '1',
         },
         timeout: const Duration(seconds: 20),
       );

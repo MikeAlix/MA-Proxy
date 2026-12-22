@@ -17,6 +17,7 @@ import 'l10n.dart';
 import 'tray_service.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
+import 'windows_autostart.dart';
 import 'windows_elevation.dart';
 
 // Kept open for the whole process: closing it would release the single-instance lock.
@@ -47,6 +48,7 @@ Future<void> main(List<String> args) async {
   }
   final paths = await AppPaths.resolve();
   final autostart = args.contains('--autostart');
+  final autostartDirect = args.contains('--autostart-direct');
 
   // If MA Proxy is already running (for example, the autostart instance is
   // hidden in the tray), a manual launch restores its window.  An autostart
@@ -56,14 +58,28 @@ Future<void> main(List<String> args) async {
     exit(0);
   }
 
-  // A sandboxed or otherwise restricted launch cannot open TUN or write the
-  // autostart task.  Relaunch with the normal administrator token once.  The
-  // manifest asks for administrator rights itself, so a normal launch from
-  // Explorer already starts elevated and never reaches this branch.
-  // Only try once: a sandboxed environment can start even the elevated copy
-  // with the same restricted token, which would otherwise loop forever.
+  // The exe manifest is asInvoker so Task Manager's Startup list can show
+  // MAProxy.exe's own name and icon (it displays the shortcut target, not the
+  // .lnk). An autostart shortcut therefore starts non-elevated and delegates to
+  // the existing elevated Task Scheduler task. The fallback shortcut uses
+  // --autostart-direct and self-elevates below.
+  final elevated = WindowsElevation.isElevated();
+  if (autostart && !autostartDirect && !elevated) {
+    final triggered = await WindowsAutostart.runScheduledTask();
+    if (triggered) exit(0);
+    // The task may already be running from its logon trigger; give it a moment
+    // before falling back to a UAC relaunch.
+    for (var attempt = 0; attempt < 10; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (await _notifyExistingInstance(paths, show: false)) exit(0);
+    }
+  }
+
+  // A manual launch (or the task-less fallback) requests administrator rights
+  // through ShellExecute "runas" once. Only try once: a restricted environment
+  // can start even the elevated copy with the same restricted token.
   const elevationFlag = '--elevation-attempted';
-  if (!WindowsElevation.hasSufficientIntegrity() &&
+  if (!elevated &&
       !args.contains(elevationFlag)) {
     final launched = await WindowsElevation.relaunchElevated([
       ...args,

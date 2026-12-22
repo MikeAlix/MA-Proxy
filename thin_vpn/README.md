@@ -2,23 +2,23 @@
 
 A small Windows and Android VPN client built as a thin Flutter UI over
 [Hiddify-core](https://github.com/hiddify/hiddify-core) 6.1.0.
-Version **1.3.1** (Windows and Android). The Android build lives in `android/`
+Version **1.3.2** (Windows and Android). The Android build lives in `android/`
 and `lib/android/`; see the Android section below.
 
 ## Release artifacts
 
 Prebuilt files are in `dist/`:
 
-- `MA-Proxy-portable-win64.zip` — portable Windows build 1.3.1 (unpack anywhere;
+- `MA-Proxy-portable-win64.zip` — portable Windows build 1.3.2 (unpack anywhere;
   data stays in `portable_data` next to `MAProxy.exe`).
-- `RELEASE-1.3.1.md` — SHA-256 hashes, installation notes and Windows changes.
-- `MA-Proxy-android-1.3.1-arm64.apk` — **recommended** for 64-bit ARM phones
+- `RELEASE-1.3.2.md` — SHA-256 hashes, installation notes and Windows changes.
+- `MA-Proxy-android-1.3.2-arm64.apk` — **recommended** for 64-bit ARM phones
   (Realme GT Master Edition, Xiaomi/Redmi/Poco, Samsung Galaxy; Android 7.0+):
   native libraries are
   stored uncompressed in the APK, so nothing is extracted during install.
-- `MA-Proxy-android-1.3.1-universal.apk` — one APK for 64-bit and 32-bit ARM
+- `MA-Proxy-android-1.3.2-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
-- `RELEASE-ANDROID-1.3.1.md` — Android changes, install guide and hashes.
+- `RELEASE-ANDROID-1.3.2.md` — Android changes, install guide and hashes.
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 
 The earlier 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
@@ -77,10 +77,12 @@ need a run on the phone (see the release notes).
   Windows refuses task creation, the app falls back to a Startup-folder entry
   or the HKCU Run key; those start the app non-elevated, so Windows shows UAC
   once at logon. The task allows starting on battery power and has no 72-hour
-  execution limit. A `MA Proxy.lnk` shortcut in the Startup folder, carrying
-  the MAProxy.exe icon, makes the entry visible and correctly branded in
-  Windows' "Startup apps" list and triggers the same task. Upgrading removes
-  the legacy `MA Proxy.cmd` launcher and its StartupApproved entry;
+  execution limit. A `MA Proxy.lnk` shortcut in the Startup folder targets
+  MAProxy.exe (`--autostart`), so Windows' "Startup apps" list shows MA Proxy's
+  own name and icon. The exe manifest is asInvoker: a non-elevated shortcut
+  launch delegates to the elevated Task Scheduler task (no UAC), while a manual
+  launch self-elevates via ShellExecute "runas". Upgrading removes the legacy
+  `MA Proxy.cmd` launcher and its StartupApproved entry;
   if both the logon trigger and the launcher fire, the duplicate exits
   quietly. At logon the app comes up in the system tray, not as an open
   window, and connects automatically.
@@ -170,7 +172,7 @@ flutter build apk --release --target-platform android-arm64,android-arm
 With `MA_ABI=arm64`, AGP also keeps only the arm64 Hiddify-core library (the AAR
 ships arm64-v8a, armeabi-v7a, x86 and x86_64; `MA_ABI` selects/excludes them).
 Gradle output: `build/app/outputs/flutter-apk/app-release.apk` (not split-per-abi,
-so the versionCode is a normal `2000 + build number`, here 2009 for 1.3.1).
+so the versionCode is a normal `2000 + build number`, here 2010 for 1.3.2).
 
 AGP 9 writes v2/v3 signatures only. The release script `..\scripts\build-android.ps1`
 then re-signs each APK with `apksigner` using the same `key.properties` keystore to add
@@ -189,8 +191,8 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
   keystore without an update migration plan; for a new store channel use Play App Signing.
 - APKs are signed with JAR (v1) + v2 + v3. Modern Android only needs v2+, but OEM
   installers/security scanners (ColorOS/realme UI) are happiest with all three.
-- `versionCode = 2000 + build number` (2009 for 1.3.1) so it upgrades over 1.3.0
-  (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
+- `versionCode = 2000 + build number` (2010 for 1.3.2) so it upgrades over 1.3.1
+  (2009), 1.3.0 (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
   (2004), 1.1.1 (2003) and the old
   split-per-abi 1.1.0 packages (2002 arm64 / 1002 armv7).
 - Android rendering uses Skia (`io.flutter.embedding.android.EnableImpeller=false`):
