@@ -360,6 +360,25 @@ void main() {
       expect(best?.speed, 2000000);
     });
 
+    test('balanced quality score rejects a slightly faster node with twice the ping', () {
+      final best = fastestAutoCandidate(
+        group: OutboundGroup(tag: 'lowest', items: [
+          OutboundInfo(tag: 'mieru-like', urlTestDelay: 100),
+          OutboundInfo(tag: 'balanced', urlTestDelay: 50),
+        ]),
+        nodeTags: {'mieru-like', 'balanced'},
+        downloadSpeeds: {
+          'mieru-like': 1100000,
+          'balanced': 1000000,
+        },
+        useQuality: true,
+      );
+      expect(best?.tag, 'balanced');
+      // Both speed and latency are normalized against the best candidate:
+      // high-ping = (1.0 + 0.5) / 2 = 0.75; balanced = (0.909 + 1.0) / 2.
+      expect(best?.score, closeTo(0.954545, 0.0001));
+    });
+
     test('without speed data quality mode falls back to the lowest delay', () {
       final best = fastestAutoCandidate(
         group: qualityGroup(),
@@ -413,7 +432,7 @@ void main() {
             tag: tag,
             delay: delay,
             speed: speed,
-            score: speed / (1 + delay / 1000),
+            score: speed / 1200000,
             measuredSpeed: speed > 0,
           );
       final current = candidate('current', 50, 1000000);
@@ -430,6 +449,49 @@ void main() {
           current: current,
           best: candidate('best', 50, 1200000),
           useQuality: true,
+        ),
+        isTrue,
+      );
+      // A subscription re-check may bypass the 15% margin, but never replaces
+      // a node with itself or with a lower-scoring candidate.
+      final slightlyBetter = (
+        tag: 'best',
+        delay: 50,
+        speed: 1050000,
+        score: 0.95,
+        measuredSpeed: true,
+      );
+      final currentAtNinety = (
+        tag: 'current',
+        delay: 50,
+        speed: 1000000,
+        score: 0.90,
+        measuredSpeed: true,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: currentAtNinety,
+          best: slightlyBetter,
+          useQuality: true,
+          force: true,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: slightlyBetter,
+          best: slightlyBetter,
+          useQuality: true,
+          force: true,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSwitchAutoCandidate(
+          current: candidate('current', 90, 0),
+          best: candidate('best', 80, 0),
+          useQuality: false,
+          force: true,
         ),
         isTrue,
       );

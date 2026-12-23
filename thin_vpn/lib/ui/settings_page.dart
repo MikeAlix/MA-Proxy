@@ -723,14 +723,8 @@ class _AboutBrandPanel extends StatelessWidget {
                   final lockWidth = constraints.maxWidth < 404
                       ? constraints.maxWidth
                       : 404.0;
-                  final mottoSize = (lockWidth * 0.05).clamp(11.5, 17.5).toDouble();
-                  final mottoGap = (lockWidth * 0.032).clamp(6.0, 11.0).toDouble();
                   return Center(
-                    child: BrandLockup(
-                      width: lockWidth,
-                      mottoSize: mottoSize,
-                      mottoGap: mottoGap,
-                    ),
+                    child: BrandLockup(width: lockWidth),
                   );
                 },
               ),

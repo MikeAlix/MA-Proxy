@@ -604,8 +604,8 @@ class BrandWordmark extends StatelessWidget {
 
   final double height;
 
-  /// Natural aspect ratio of the current wordmark PNG (1823 × 411).
-  static const double aspectRatio = 1823 / 411;
+  /// Natural aspect ratio of the current wordmark PNG (1972 × 471).
+  static const double aspectRatio = 1972 / 471;
 
   @override
   Widget build(BuildContext context) {
@@ -625,13 +625,10 @@ class BrandWordmark extends StatelessWidget {
   }
 }
 
-/// The «MA Proxy» wordmark with «MAX ANONIM PROXY» justified to exactly the
-/// same visible width, as in the brand lockup.
-///
-/// The wordmark PNG (1823 × 411) is cropped to its ink, so the lockup's box
-/// starts at the M and ends at the y; the motto is tracked so its first
-/// glyph's pen starts at the left edge and its last glyph's pen ends at the
-/// right edge.
+/// The approved «MA Proxy» lockup: the wordmark (with the enlarged roxy and
+/// low baseline) plus the motto tucked under the baseline, ending at the big x.
+/// The lockup is a single transparent PNG (1972 × 471), so its optical spacing
+/// stays identical to the approved mockup at every size.
 ///
 /// Use [height] for a wordmark of a given box height (Home header) or [width]
 /// to fit an exact visible width (About panel).
@@ -640,145 +637,28 @@ class BrandLockup extends StatelessWidget {
     super.key,
     this.height,
     this.width,
-    this.mottoSize = 9.0,
-    this.mottoGap = 4.5,
   }) : assert(height != null || width != null);
 
   final double? height;
   final double? width;
-  final double mottoSize;
-  final double mottoGap;
 
-  static const double nativeWidth = 1823;
-  static const double nativeHeight = 411;
-  static const double inkLeft = 0;
-  static const double inkRight = 1823;
-  static const double inkWidth = inkRight - inkLeft;
+  static const double nativeWidth = 1972;
+  static const double nativeHeight = 471;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final l = L.of(context);
-    final targetWidth = width ?? (height ?? 52) * (inkWidth / nativeHeight);
-    final boxHeight = targetWidth * (nativeHeight / inkWidth);
-    final fullWidth = targetWidth * (nativeWidth / inkWidth);
-    final mottoColor = dark ? const Color(0xFFA9B8DC) : const Color(0xFF6B7894);
+    final targetWidth = width ?? (height ?? 52) * (nativeWidth / nativeHeight);
+    final boxHeight = targetWidth * (nativeHeight / nativeWidth);
     return SizedBox(
       width: targetWidth,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: boxHeight,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.center,
-                minWidth: fullWidth,
-                maxWidth: fullWidth,
-                child: Image.asset(
-                  dark ? 'assets/branding/wordmark-new-dark.png' : 'assets/branding/wordmark-new-light.png',
-                  width: fullWidth,
-                  height: boxHeight,
-                  fit: BoxFit.contain,
-                  cacheWidth: nativeWidth.round(),
-                  filterQuality: FilterQuality.high,
-                  excludeFromSemantics: true,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: mottoGap),
-          _JustifiedMotto(
-            text: l.brandMotto,
-            width: targetWidth,
-            fontSize: mottoSize,
-            color: mottoColor,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tracks «MAX ANONIM PROXY» so the pen advance of the last glyph ends at
-/// [width].  Flutter adds `letterSpacing` after every glyph (including the
-/// last), so the visible pen span grows by `(glyphs - 1) * spacing`; we solve
-/// for that and let the invisible trailing spacing overflow to the right.
-class _JustifiedMotto extends StatelessWidget {
-  const _JustifiedMotto({
-    required this.text,
-    required this.width,
-    required this.fontSize,
-    required this.color,
-  });
-
-  final String text;
-  final double width;
-  final double fontSize;
-  final Color color;
-
-  static double _measure(String text, double fontSize, double letterSpacing) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontFamily: AppText.displayFamily,
-          fontFamilyFallback: AppText.fallback,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: letterSpacing,
-          height: 1.0,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final measured = painter.width;
-    painter.dispose();
-    return measured;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final glyphs = text.characters.length;
-    final natural = _measure(text, fontSize, 0);
-    final spacing = glyphs > 1 ? (width - natural) / (glyphs - 1) : 0.0;
-    final lineWidth = natural + spacing * glyphs;
-    return SizedBox(
-      width: width,
-      height: fontSize * 1.2,
-      child: OverflowBox(
-        alignment: Alignment.centerLeft,
-        minWidth: 0,
-        maxWidth: double.infinity,
-        // The engine centres the tracked glyph run inside the line box (the
-        // box is one trailing letter-spacing wider than the glyph run), so
-        // the run's ink starts ~spacing/2 right of the box.  Shift it back by
-        // half a step so the first and last glyphs hit the lockup edges.
-        child: Transform.translate(
-          offset: Offset(-spacing / 2, 0),
-          child: MediaQuery.withNoTextScaling(
-            child: SizedBox(
-              width: lineWidth,
-              child: Text(
-                text,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.visible,
-                style: TextStyle(
-                  fontFamily: AppText.displayFamily,
-                  fontFamilyFallback: AppText.fallback,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: spacing,
-                  height: 1.0,
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-        ),
+      height: boxHeight,
+      child: Image.asset(
+        dark ? 'assets/branding/lockup-new-dark.png' : 'assets/branding/lockup-new-light.png',
+        fit: BoxFit.contain,
+        cacheWidth: nativeWidth.round(),
+        filterQuality: FilterQuality.high,
+        excludeFromSemantics: true,
       ),
     );
   }

@@ -170,6 +170,8 @@ class AppController extends ChangeNotifier {
   final Map<String, int> _downloadSpeeds = {};
   Timer? _qualityTimer;
   DateTime? _lastQualityRoundAt;
+  Timer? _subscriptionRecheckTimer;
+  DateTime? _forceBestRecheckUntil;
   String _networkType = 'other';
   StreamSubscription<Map<String, dynamic>>? _networkEventsSub;
 
@@ -1103,6 +1105,9 @@ class AppController extends ChangeNotifier {
     _autoSelectedTag = null;
     _qualityTimer?.cancel();
     _qualityTimer = null;
+    _subscriptionRecheckTimer?.cancel();
+    _subscriptionRecheckTimer = null;
+    _forceBestRecheckUntil = null;
   }
 
   /// Coalesce the burst of URL-test group updates into one selection pass.
@@ -1144,6 +1149,8 @@ class AppController extends ChangeNotifier {
     final udpOnlyTags = _udpOnlyNodeTags;
     final mobile = mobileProfileActive;
     final useQuality = settings.smartAutoSelect;
+    final forceBest = _forceBestRecheckUntil != null &&
+        DateTime.now().isBefore(_forceBestRecheckUntil!);
     final best = fastestAutoCandidate(
       group: lowest,
       nodeTags: nodeTags,
@@ -1167,6 +1174,7 @@ class AppController extends ChangeNotifier {
       current: current,
       best: best,
       useQuality: useQuality,
+      force: forceBest,
     )) {
       return;
     }
@@ -1352,8 +1360,12 @@ class AppController extends ChangeNotifier {
 
   /// Manual "check now" from Diagnostics: re-test URL availability and queue a
   /// fresh real-transfer probe for auto-best candidates.
-  Future<void> refreshQualityNow() async {
+  Future<void> refreshQualityNow({bool forceBest = false}) async {
     if (status != VpnStatus.connected || nodes.isEmpty) return;
+    if (forceBest) {
+      _forceBestRecheckUntil =
+          DateTime.now().add(const Duration(seconds: 45));
+    }
     final tags = [for (final node in nodes) node.internalTag];
     try {
       await engine.requestUrlTest(tags);
@@ -1365,6 +1377,25 @@ class AppController extends ChangeNotifier {
       _scheduleQualityRound(delay: const Duration(seconds: 2));
     }
     notifyListeners();
+  }
+
+  /// A successful subscription check is also a signal to re-evaluate the
+  /// current protocol. Give the core a moment to settle (a reconnect may just
+  /// have happened), then re-test URL availability and queue fresh speed
+  /// probes. During the following 45 seconds auto-best may switch on any
+  /// strict quality-score improvement without the usual 15% hysteresis; if
+  /// the current node remains the best, it is left untouched.
+  void _schedulePostSubscriptionRecheck() {
+    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
+      return;
+    }
+    _subscriptionRecheckTimer?.cancel();
+    _subscriptionRecheckTimer = Timer(const Duration(milliseconds: 800), () {
+      _subscriptionRecheckTimer = null;
+      if (status == VpnStatus.connected) {
+        unawaited(refreshQualityNow(forceBest: true));
+      }
+    });
   }
 
   void _rebuildNodes() {
@@ -1451,6 +1482,7 @@ class AppController extends ChangeNotifier {
       _rebuildNodes();
       await _reconnectIfConnected();
       _scheduleIdleCoreShutdown();
+      _schedulePostSubscriptionRecheck();
       return existing;
     }
     final profile = store.create(
@@ -1465,6 +1497,7 @@ class AppController extends ChangeNotifier {
     _rebuildNodes();
     await _reconnectIfConnected();
     _scheduleIdleCoreShutdown();
+    _schedulePostSubscriptionRecheck();
     return profile;
   }
 
@@ -1528,6 +1561,7 @@ class AppController extends ChangeNotifier {
       _rebuildNodes();
       await _reconnectIfConnected();
       _scheduleIdleCoreShutdown();
+      _schedulePostSubscriptionRecheck();
     } catch (error) {
       profile.lastError = error.toString();
       await store.save();
@@ -1798,6 +1832,7 @@ class AppController extends ChangeNotifier {
     var changedAny = false;
     var changedActive = false;
     String? failure;
+    var successCount = 0;
     try {
       await _ensureEngine();
       for (final profile in targets) {
@@ -1815,6 +1850,7 @@ class AppController extends ChangeNotifier {
             ..endpoints = parsed.endpoints
             ..updatedAt = DateTime.now()
             ..lastError = null;
+          successCount++;
           if (nodesChanged) {
             changedAny = true;
             if (profile.active) changedActive = true;
@@ -1850,6 +1886,7 @@ class AppController extends ChangeNotifier {
           'auto-update: nodes changed during headless session; keeping tunnel',
         ));
       }
+      if (successCount > 0) _schedulePostSubscriptionRecheck();
     } catch (error) {
       // The core could not be started; profiles stay as they are and the
       // next timer tick tries again.
@@ -1921,6 +1958,9 @@ class AppController extends ChangeNotifier {
     _pingStateTimer = null;
     _qualityTimer?.cancel();
     _qualityTimer = null;
+    _subscriptionRecheckTimer?.cancel();
+    _subscriptionRecheckTimer = null;
+    _forceBestRecheckUntil = null;
     unawaited(_networkEventsSub?.cancel());
     _networkEventsSub = null;
     try {

@@ -93,3 +93,11 @@ adaptive-слои (фон и foreground с A в безопасном круге 
 квадратная и круглая legacy-версии, для Windows — квадратный ICO с девятью
 размерами. Исходники кандидатов и обоснование — в
 [`../icon_proposals/`](../icon_proposals/REPORT.md).
+
+## Wordmark 1.4.0
+
+Текстовый логотип обновлён по утверждённому макету: `roxy` крупнее на 20% и выровнено по нижнему
+краю P; подпись `MAX ANONIM PROXY` приподнята, идёт от M и заканчивается на уровне правого края
+большого `x`. В приложении используются `thin_vpn/assets/branding/wordmark-new-*` и композитные
+`lockup-new-light.png` / `lockup-new-dark.png` (1972 × 471). Исходники макета —
+[`../logo_mockups/`](../logo_mockups/README.md).

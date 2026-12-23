@@ -102,7 +102,7 @@ class _HomeHeader extends StatelessWidget {
             const Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: BrandLockup(height: 52, mottoSize: 9.0, mottoGap: 4.5),
+                child: BrandLockup(height: 52),
               ),
             ),
             const SizedBox(width: 8),
@@ -582,6 +582,7 @@ class _HeroCard extends StatelessWidget {
                         ? null
                         : () => runUiAction(context, controller.toggleConnection),
                   ),
+                  const SizedBox(height: 6),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
                     switchInCurve: Curves.easeOutCubic,

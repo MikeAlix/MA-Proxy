@@ -212,8 +212,8 @@ class L {
   String get settingsResilience => _t('Устойчивость', 'Resilience');
   String get settingsSmartAuto => _t('Качественный автовыбор', 'Quality auto-select');
   String get settingsSmartAutoSubtitle => _t(
-        'Учитывать реальную скорость загрузки, а не только пинг',
-        'Use real download speed, not only ping',
+        'Средняя оценка скорости и пинга; перепроверка после обновления подписки',
+        'Balanced speed and ping score; re-check after subscription updates',
       );
   String get settingsMobileProfile => _t('Мобильный профиль', 'Mobile profile');
   String get settingsMobileProfileSubtitle => _t(
@@ -253,7 +253,7 @@ class L {
   String get diagnosticsUpdated => _t('Обновлена', 'Updated');
   String get diagnosticsRetry => _t('Повтор обновления', 'Retry update');
   String get diagnosticsRefresh => _t('Проверить сейчас', 'Check now');
-  String get diagnosticsQualityOn => _t('По скорости и задержке', 'Speed and latency');
+  String get diagnosticsQualityOn => _t('Среднее по скорости и пингу', 'Balanced speed and ping');
   String get diagnosticsQualityOff => _t('По задержке', 'Latency only');
   String get diagnosticsMobileActive => _t('активен', 'active');
   String get diagnosticsMobileInactive => _t('выключен', 'off');
@@ -262,7 +262,7 @@ class L {
         'Speed: speed.cloudflare.com · URL check: Russian address',
       );
   String get settingsAbout => _t('О программе', 'About');
-  String get aboutVersion => _t('Версия 1.3.2 · движок Hiddify-core 6.1.0', 'Version 1.3.2 · Hiddify-core 6.1.0 engine');
+  String get aboutVersion => _t('Версия 1.4.0 · движок Hiddify-core 6.1.0', 'Version 1.4.0 · Hiddify-core 6.1.0 engine');
   String get aboutSubtitle => _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');
   String get openDataFolderSubtitle => _t('Профили, настройки и логи ядра', 'Profiles, settings and core logs');

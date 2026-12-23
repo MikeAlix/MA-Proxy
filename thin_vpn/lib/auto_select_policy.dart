@@ -17,7 +17,7 @@ const Set<String> udpOnlyProtocols = {
   'shadowquic',
 };
 
-/// Speed-based candidates must beat the current node by this factor.
+/// A later quality-score change must beat the current node by this factor.
 const double autoBestSpeedImprovement = 1.15;
 
 typedef AutoBestCandidate = ({
@@ -37,7 +37,7 @@ List<AutoBestCandidate> _candidates({
   bool useQuality = false,
 }) {
   if (group == null) return const [];
-  final result = <AutoBestCandidate>[];
+  final raw = <({String tag, int delay, int speed, bool measuredSpeed})>[];
   for (final item in group.items) {
     final tag = item.tag;
     final delay = item.urlTestDelay;
@@ -51,27 +51,48 @@ List<AutoBestCandidate> _candidates({
     if (mobileProfile && udpOnlyTags.contains(tag) && !measuredSpeed) {
       continue;
     }
-    final speed = measuredSpeed ? rawSpeed : 0;
-    // Prefer throughput, with a small latency penalty so a very slow RTT still
-    // matters when two nodes have similar transfer rates.
-    final score = measuredSpeed
-        ? speed / (1 + delay / 1000)
-        : 1000000000 / (1 + delay);
-    result.add((
+    raw.add((
       tag: tag,
       delay: delay,
-      speed: speed,
-      score: score,
+      speed: measuredSpeed ? rawSpeed : 0,
       measuredSpeed: measuredSpeed,
     ));
   }
-  return result;
+  if (raw.isEmpty) return const [];
+
+  // The quality score is the equal-weight average of two normalized values:
+  //   speed  = speed / best measured speed      (1 for the fastest node)
+  //   latency = best measured RTT / node RTT    (1 for the lowest-ping node)
+  // A node that is only slightly faster but has a 2× higher ping therefore
+  // loses to the balanced node. The old speed/(1+delay) formula was dominated
+  // by throughput for typical sub-200 ms pings.
+  final measured = raw.where((c) => c.measuredSpeed).toList();
+  final maxSpeed = measured.isEmpty
+      ? 1
+      : measured.map((c) => c.speed).reduce(math.max);
+  final minDelay = measured.isEmpty
+      ? 1
+      : measured.map((c) => c.delay).reduce(math.min);
+
+  return raw.map((c) {
+    final score = c.measuredSpeed
+        ? ((c.speed / maxSpeed) + (minDelay / c.delay)) / 2
+        : 0.0;
+    return (
+      tag: c.tag,
+      delay: c.delay,
+      speed: c.speed,
+      score: score,
+      measuredSpeed: c.measuredSpeed,
+    );
+  }).toList();
 }
 
 /// Picks the best measured, selectable auto-best node.
 ///
 /// With [useQuality] and at least one fresh download speed result, only nodes
-/// with a real speed measurement compete, ranked by `speed / (1 + delay/1s)`.
+/// with a real speed measurement compete, ranked by the balanced normalized
+/// average of download speed and RTT (equal weights).
 /// Until speed results exist (or when quality ranking is off) this falls back
 /// to the lowest URL-test delay.
 ///
@@ -189,13 +210,18 @@ bool shouldSwitchAutoCandidate({
   required AutoBestCandidate? current,
   required AutoBestCandidate best,
   required bool useQuality,
+  bool force = false,
 }) {
   if (current == null) return true;
   if (current.tag == best.tag) return false;
   if (useQuality && best.measuredSpeed) {
     if (!current.measuredSpeed) return true;
+    if (force) return best.score > current.score;
     return best.score > current.score * autoBestSpeedImprovement;
   }
+  // A post-subscription re-check uses the absolute best of the current
+  // candidates; normal periodic checks keep the latency hysteresis.
+  if (force) return true;
   return shouldSwitchAutoBest(
     currentTag: current.tag,
     currentDelay: current.delay,
