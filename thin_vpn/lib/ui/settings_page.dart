@@ -1379,44 +1379,16 @@ class _AndroidAlwaysOnCard extends StatefulWidget {
   State<_AndroidAlwaysOnCard> createState() => _AndroidAlwaysOnCardState();
 }
 
-class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> with WidgetsBindingObserver {
+class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refresh();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
-  }
-
-  Future<void> _refresh() async {
-    try {
-      await widget.controller.refreshAndroidPermissions();
-    } catch (_) {
-      // Best effort; the next resume retries.
-    }
-  }
 
   Future<void> _openVpnSettings() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
       await AndroidBridge.openVpnSettings();
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      await widget.controller.refreshAndroidPermissions();
     } catch (_) {
-      // Some OEMs do not expose the VPN settings screen; status refreshes on resume.
+      // Some OEMs do not expose the VPN settings screen.
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1426,8 +1398,6 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> with Widgets
   Widget build(BuildContext context) {
     final l = L.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final on = widget.controller.androidAlwaysOnVpn;
-    final statusColor = on ? AppColors.success(dark) : AppColors.muted(dark);
     final warning = AppColors.warning(dark);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -1455,31 +1425,6 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> with Widgets
                         fontWeight: FontWeight.w700,
                         color: AppColors.text(dark),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(
-                          on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                          size: 13,
-                          color: statusColor,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            on ? l.androidAlwaysOnOn : l.androidAlwaysOnOff,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: AppText.bodyFamily,
-                              fontFamilyFallback: AppText.fallback,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: statusColor,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
