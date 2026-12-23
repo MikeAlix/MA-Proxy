@@ -56,7 +56,9 @@ def font(path: str, size: int, variation: str | None = None) -> ImageFont.FreeTy
 
 
 def load_current(theme: str) -> Image.Image:
-    return Image.open(BRAND / f"wordmark-new-{theme}.png").convert("RGBA")
+    # Keep a frozen 1823 × 411 copy of the pre-1.4.0 source here. Reading the
+    # live app asset would re-apply the 1.20× roxy scaling on every rebuild.
+    return Image.open(OUT / f"source-wordmark-{theme}.png").convert("RGBA")
 
 
 def make_proposed_wordmark(theme: str) -> Image.Image:
