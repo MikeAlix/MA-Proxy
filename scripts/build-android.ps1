@@ -87,7 +87,16 @@ try {
         & $flutter pub get
         if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed ($LASTEXITCODE)" }
     }
-    Invoke-ApkBuild -Abi 'arm64' -Legacy 'false' -TargetPlatforms 'android-arm64' -Suffix 'arm64'
+    # The compact arm64 build is the primary Android artifact: compressed native
+    # libraries keep the download small (about 58 MB) and are extracted by the
+    # installer (extractNativeLibs=true).  This was the variant users installed
+    # successfully on phones; it is now built as `arm64` instead of a fallback.
+    Invoke-ApkBuild -Abi 'arm64' -Legacy 'true' -TargetPlatforms 'android-arm64' -Suffix 'arm64'
+    if (-not $Arm64Only) {
+        # Optional larger arm64 build with uncompressed native libraries: faster
+        # first start, no extraction during install, but a ~158 MB download.
+        Invoke-ApkBuild -Abi 'arm64' -Legacy 'false' -TargetPlatforms 'android-arm64' -Suffix 'arm64-uncompressed'
+    }
     if (-not $Arm64Only) {
         Invoke-ApkBuild -Abi 'all' -Legacy 'true' -TargetPlatforms 'android-arm64,android-arm' -Suffix 'universal'
     }

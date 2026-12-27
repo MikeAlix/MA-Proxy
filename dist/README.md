@@ -1,13 +1,13 @@
-# MA Proxy 1.5.0 — готовые сборки
+# MA Proxy 1.5.1 — готовые сборки
 
 Содержимое папки:
 
-- `MA-Proxy-portable-win64.zip` — Windows portable, версия `1.5.0+14`;
-- `MA-Proxy-android-1.5.0-arm64.apk` — основной Android APK (arm64-v8a, `versionCode 2014`);
-- `MA-Proxy-android-1.5.0-universal.apk` — Android APK для arm64-v8a + armeabi-v7a;
-- `MA-Proxy-android-1.5.0-arm64-legacy.apk` — компактный arm64-вариант (58,5 МБ, сжатые native-библиотеки) на случай проблем с установщиком;
+- `MA-Proxy-portable-win64.zip` — Windows portable, версия `1.5.1+15`;
+- `MA-Proxy-android-1.5.1-arm64.apk` — **основной** Android APK: компактный arm64 (около 58,5 МБ, сжатые native-библиотеки, `versionCode 2015`);
+- `MA-Proxy-android-1.5.1-arm64-uncompressed.apk` — arm64 APK с несжатыми библиотеками (158 МБ, без распаковки при установке);
+- `MA-Proxy-android-1.5.1-universal.apk` — Android APK для arm64-v8a + armeabi-v7a (113,8 МБ);
 - `install-android.bat` — помощник установки через ADB;
-- `RELEASE-1.5.0.md`, `RELEASE-ANDROID-1.5.0.md` — состав, проверки и ограничения текущей версии;
+- `RELEASE-1.5.1.md`, `RELEASE-ANDROID-1.5.1.md` — состав, проверки и ограничения текущей версии;
 - release-notes и APK предыдущих версий — архив;
 - `SHA256SUMS.txt` — контрольные суммы текущих файлов.
 

@@ -75,11 +75,12 @@ android {
             // Hiddify-core AAR ships arm64-v8a, armeabi-v7a, x86, x86_64. Flutter builds for
             // arm64-v8a/armeabi-v7a only; drop the emulator/x86 ABIs.
             //
-            // Default: uncompressed, page-aligned native libraries in the APK
-            // (`extractNativeLibs=false`) - the modern Android way: no 170 MB
-            // extraction during install, faster first start.  Build with
-            // `-PlegacyNativePackaging=true` (or ORG_GRADLE_PROJECT_legacyNativePackaging=true)
-            // to get the smaller APK with compressed libs extracted at install.
+            // `build-android.ps1` builds the primary `arm64` and `universal`
+            // APKs with legacy packaging (`useLegacyPackaging=true`): native libs
+            // are compressed and extracted at install, keeping the primary
+            // download around 58 MB. The optional `arm64-uncompressed` build sets
+            // this to false for uncompressed, page-aligned libraries and a faster
+            // first start (about 158 MB).
             val legacyPackaging = (
                 System.getenv("MA_LEGACY_PACKAGING")
                     ?: (project.findProperty("legacyNativePackaging") as String?)
