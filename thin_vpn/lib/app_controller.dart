@@ -170,6 +170,7 @@ class AppController extends ChangeNotifier {
   final Map<String, int> _downloadSpeeds = {};
   Timer? _qualityTimer;
   DateTime? _lastQualityRoundAt;
+  DateTime? _qualityWaitStartedAt;
   Timer? _subscriptionRecheckTimer;
   DateTime? _forceBestRecheckUntil;
   String _networkType = 'other';
@@ -1105,6 +1106,7 @@ class AppController extends ChangeNotifier {
     _autoSelectedTag = null;
     _qualityTimer?.cancel();
     _qualityTimer = null;
+    _qualityWaitStartedAt = null;
     _subscriptionRecheckTimer?.cancel();
     _subscriptionRecheckTimer = null;
     _forceBestRecheckUntil = null;
@@ -1129,7 +1131,7 @@ class AppController extends ChangeNotifier {
   /// MA Proxy chooses the concrete best node instead of only pointing the
   /// selector at Hiddify's `lowest` balancer.
   ///
-  /// Hiddify-core 6.1.0 keeps the first node that answers a real ping for 30 s
+  /// Hiddify-core's `lowest` balancer keeps the first node that answers a real ping for 30 s
   /// (balancer `minStay`), even when another node is faster. During startup
   /// that makes the provisional first responder the server users see. The
   /// group's node delays are already fresh/updated by monitoring. With quality
@@ -1148,7 +1150,7 @@ class AppController extends ChangeNotifier {
     final nodeTags = _nodeByTag.keys.toSet();
     final udpOnlyTags = _udpOnlyNodeTags;
     final mobile = mobileProfileActive;
-    final useQuality = settings.smartAutoSelect;
+    const useQuality = true;
     final forceBest = _forceBestRecheckUntil != null &&
         DateTime.now().isBefore(_forceBestRecheckUntil!);
     final best = fastestAutoCandidate(
@@ -1199,15 +1201,17 @@ class AppController extends ChangeNotifier {
       ? const Duration(minutes: 5)
       : const Duration(minutes: 15);
 
-  /// Runs Hiddify's real download SpeedTest for the fastest URL-test candidates.
+  /// Runs Hiddify's real download SpeedTest for all URL-tested candidates.
   /// URL tests stay cheap and frequent (60 s on Android); the transfer probe is
-  /// heavier, so it is throttled and capped at six nodes plus the current one.
+  /// heavier, so a round is throttled and capped at twelve nodes plus the
+  /// current one. The round waits for URL results for all selectable nodes
+  /// (up to 30 s) so a single early responder cannot become the only measured
+  /// node.
   void _scheduleQualityRound({Duration? delay}) {
     _qualityTimer?.cancel();
     _qualityTimer = null;
     if (!settings.autoSelect ||
         !autoMode ||
-        !settings.smartAutoSelect ||
         status != VpnStatus.connected) {
       return;
     }
@@ -1220,7 +1224,6 @@ class AppController extends ChangeNotifier {
   Future<void> _startQualityRound() async {
     if (!settings.autoSelect ||
         !autoMode ||
-        !settings.smartAutoSelect ||
         status != VpnStatus.connected) {
       return;
     }
@@ -1229,16 +1232,37 @@ class AppController extends ChangeNotifier {
       _scheduleQualityRound(delay: const Duration(seconds: 3));
       return;
     }
-    final items = lowest.items
+    final selectable = lowest.items
+        .where((item) => _nodeByTag.containsKey(item.tag))
+        .toList();
+    final items = selectable
         .where((item) =>
-            _nodeByTag.containsKey(item.tag) &&
             item.urlTestDelay > 0 &&
             item.urlTestDelay < autoBestMaxDelayMs)
         .toList()
       ..sort((a, b) => a.urlTestDelay.compareTo(b.urlTestDelay));
+
+    // The first URL test that finishes is often the provisional first node
+    // (Mieru in the reported profile). Testing only that node made it the only
+    // measured candidate and auto-best stayed on it. Wait until URL-test delays
+    // exist for every selectable node (at most 30 s), then test the whole set.
+    final now = DateTime.now();
+    final allHaveDelays = selectable.isNotEmpty && items.length >= selectable.length;
+    if (!allHaveDelays) {
+      _qualityWaitStartedAt ??= now;
+      if (now.difference(_qualityWaitStartedAt!) < const Duration(seconds: 30)) {
+        _scheduleQualityRound(delay: const Duration(seconds: 2));
+        return;
+      }
+    }
+    if (items.isEmpty) {
+      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      return;
+    }
+    _qualityWaitStartedAt = null;
     final tags = <String>[];
     for (final item in items) {
-      if (tags.length >= 6) break;
+      if (tags.length >= 12) break;
       if (!tags.contains(item.tag)) tags.add(item.tag);
     }
     final current = _autoSelectedTag;
@@ -1321,6 +1345,9 @@ class AppController extends ChangeNotifier {
     _resetAutoSelectionState();
     autoMode = false;
     manualNodeTag = node.internalTag;
+    settings.autoSelect = false;
+    settings.selectedNodeTag = node.internalTag;
+    await _saveSettings();
     notifyListeners();
     if (status == VpnStatus.connected) {
       try {
@@ -1364,7 +1391,7 @@ class AppController extends ChangeNotifier {
     if (status != VpnStatus.connected || nodes.isEmpty) return;
     if (forceBest) {
       _forceBestRecheckUntil =
-          DateTime.now().add(const Duration(seconds: 45));
+          DateTime.now().add(const Duration(seconds: 90));
     }
     final tags = [for (final node in nodes) node.internalTag];
     try {
@@ -1382,7 +1409,7 @@ class AppController extends ChangeNotifier {
   /// A successful subscription check is also a signal to re-evaluate the
   /// current protocol. Give the core a moment to settle (a reconnect may just
   /// have happened), then re-test URL availability and queue fresh speed
-  /// probes. During the following 45 seconds auto-best may switch on any
+  /// probes. During the following 90 seconds auto-best may switch on any
   /// strict quality-score improvement without the usual 15% hysteresis; if
   /// the current node remains the best, it is left untouched.
   void _schedulePostSubscriptionRecheck() {
@@ -1413,7 +1440,14 @@ class AppController extends ChangeNotifier {
       // the merged active subscriptions.
       autoMode = false;
       if (manualNodeTag == null || !_nodeByTag.containsKey(manualNodeTag)) {
-        manualNodeTag = next.isEmpty ? null : next.first.internalTag;
+        final saved = settings.selectedNodeTag;
+        manualNodeTag = (saved != null && _nodeByTag.containsKey(saved))
+            ? saved
+            : (next.isEmpty ? null : next.first.internalTag);
+      }
+      if (settings.selectedNodeTag != manualNodeTag) {
+        settings.selectedNodeTag = manualNodeTag;
+        unawaited(_saveSettings());
       }
     } else if (manualNodeTag != null && !_nodeByTag.containsKey(manualNodeTag)) {
       manualNodeTag = null;
@@ -1637,6 +1671,7 @@ class AppController extends ChangeNotifier {
       manualNodeTag = (current != null && _nodeByTag.containsKey(current.internalTag))
           ? current.internalTag
           : (nodes.isEmpty ? null : nodes.first.internalTag);
+      settings.selectedNodeTag = manualNodeTag;
     }
     await _saveSettings();
     notifyListeners();
@@ -1655,20 +1690,6 @@ class AppController extends ChangeNotifier {
         }
         notifyListeners();
       }
-    }
-  }
-
-  Future<void> setSmartAutoSelect(bool enabled) async {
-    if (settings.smartAutoSelect == enabled) return;
-    settings.smartAutoSelect = enabled;
-    await _saveSettings();
-    if (!enabled) _downloadSpeeds.clear();
-    notifyListeners();
-    if (status == VpnStatus.connected && settings.autoSelect && autoMode) {
-      if (enabled) {
-        _scheduleQualityRound(delay: const Duration(seconds: 1));
-      }
-      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 300));
     }
   }
 
@@ -1958,6 +1979,7 @@ class AppController extends ChangeNotifier {
     _pingStateTimer = null;
     _qualityTimer?.cancel();
     _qualityTimer = null;
+    _qualityWaitStartedAt = null;
     _subscriptionRecheckTimer?.cancel();
     _subscriptionRecheckTimer = null;
     _forceBestRecheckUntil = null;

@@ -8,7 +8,7 @@
 // ignore_for_file: constant_identifier_names
 // ignore_for_file: curly_braces_in_flow_control_structures
 // ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
 import 'dart:core' as $core;
 
@@ -30,14 +30,15 @@ class ProfileEntity extends $pb.GeneratedMessage {
     SubscriptionInfo? subInfo,
     $0.HiddifyOptions? overrideHiddifyOptions,
   }) {
-    final result = create();
+    final result = ProfileEntity._();
     if (id != null) result.id = id;
     if (name != null) result.name = name;
     if (url != null) result.url = url;
     if (lastUpdate != null) result.lastUpdate = lastUpdate;
     if (options != null) result.options = options;
     if (subInfo != null) result.subInfo = subInfo;
-    if (overrideHiddifyOptions != null) result.overrideHiddifyOptions = overrideHiddifyOptions;
+    if (overrideHiddifyOptions != null)
+      result.overrideHiddifyOptions = overrideHiddifyOptions;
     return result;
   }
 
@@ -45,37 +46,47 @@ class ProfileEntity extends $pb.GeneratedMessage {
 
   factory ProfileEntity.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory ProfileEntity.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      ProfileEntity()..mergeFromBuffer(data, registry);
+  factory ProfileEntity.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProfileEntity()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ProfileEntity',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProfileEntity',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'),
+      createEmptyInstance: ProfileEntity.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'id')
     ..aOS(3, _omitFieldNames ? '' : 'name')
     ..aOS(4, _omitFieldNames ? '' : 'url')
     ..aInt64(5, _omitFieldNames ? '' : 'lastUpdate')
-    ..aOM<ProfileOptions>(6, _omitFieldNames ? '' : 'options', subBuilder: ProfileOptions.create)
-    ..aOM<SubscriptionInfo>(7, _omitFieldNames ? '' : 'subInfo', subBuilder: SubscriptionInfo.create)
-    ..aOM<$0.HiddifyOptions>(8, _omitFieldNames ? '' : 'overrideHiddifyOptions', subBuilder: $0.HiddifyOptions.create)
+    ..aOM<ProfileOptions>(6, _omitFieldNames ? '' : 'options',
+        subBuilder: ProfileOptions.$_createMessage)
+    ..aOM<SubscriptionInfo>(7, _omitFieldNames ? '' : 'subInfo',
+        subBuilder: SubscriptionInfo.$_createMessage)
+    ..aOM<$0.HiddifyOptions>(8, _omitFieldNames ? '' : 'overrideHiddifyOptions',
+        subBuilder: $0.HiddifyOptions.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   ProfileEntity clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   ProfileEntity copyWith(void Function(ProfileEntity) updates) =>
-      super.copyWith((message) => updates(message as ProfileEntity)) as ProfileEntity;
+      super.copyWith((message) => updates(message as ProfileEntity))
+          as ProfileEntity;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ProfileEntity() / ProfileEntity.new instead')
   static ProfileEntity create() => ProfileEntity._();
+  static $pb.GeneratedMessage $_createMessage() => ProfileEntity._();
   @$core.override
-  ProfileEntity createEmptyInstance() => create();
-  static $pb.PbList<ProfileEntity> createRepeated() => $pb.PbList<ProfileEntity>();
+  ProfileEntity createEmptyInstance() => ProfileEntity._();
   @$core.pragma('dart2js:noInline')
-  static ProfileEntity getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProfileEntity>(create);
+  static ProfileEntity getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProfileEntity>(
+          ProfileEntity.$_createMessage);
   static ProfileEntity? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -154,7 +165,7 @@ class ProfileOptions extends $pb.GeneratedMessage {
   factory ProfileOptions({
     $fixnum.Int64? updateInterval,
   }) {
-    final result = create();
+    final result = ProfileOptions._();
     if (updateInterval != null) result.updateInterval = updateInterval;
     return result;
   }
@@ -163,12 +174,15 @@ class ProfileOptions extends $pb.GeneratedMessage {
 
   factory ProfileOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory ProfileOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      ProfileOptions()..mergeFromBuffer(data, registry);
+  factory ProfileOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProfileOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ProfileOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProfileOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'),
+      createEmptyInstance: ProfileOptions.$_createMessage)
     ..aInt64(1, _omitFieldNames ? '' : 'updateInterval')
     ..hasRequiredFields = false;
 
@@ -176,18 +190,22 @@ class ProfileOptions extends $pb.GeneratedMessage {
   ProfileOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   ProfileOptions copyWith(void Function(ProfileOptions) updates) =>
-      super.copyWith((message) => updates(message as ProfileOptions)) as ProfileOptions;
+      super.copyWith((message) => updates(message as ProfileOptions))
+          as ProfileOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ProfileOptions() / ProfileOptions.new instead')
   static ProfileOptions create() => ProfileOptions._();
+  static $pb.GeneratedMessage $_createMessage() => ProfileOptions._();
   @$core.override
-  ProfileOptions createEmptyInstance() => create();
-  static $pb.PbList<ProfileOptions> createRepeated() => $pb.PbList<ProfileOptions>();
+  ProfileOptions createEmptyInstance() => ProfileOptions._();
   @$core.pragma('dart2js:noInline')
-  static ProfileOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProfileOptions>(create);
+  static ProfileOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProfileOptions>(
+          ProfileOptions.$_createMessage);
   static ProfileOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -210,7 +228,7 @@ class SubscriptionInfo extends $pb.GeneratedMessage {
     $core.String? webPageUrl,
     $core.String? supportUrl,
   }) {
-    final result = create();
+    final result = SubscriptionInfo._();
     if (upload != null) result.upload = upload;
     if (download != null) result.download = download;
     if (total != null) result.total = total;
@@ -224,13 +242,15 @@ class SubscriptionInfo extends $pb.GeneratedMessage {
 
   factory SubscriptionInfo.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
+      SubscriptionInfo()..mergeFromBuffer(data, registry);
   factory SubscriptionInfo.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      SubscriptionInfo()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SubscriptionInfo',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubscriptionInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'profile'),
+      createEmptyInstance: SubscriptionInfo.$_createMessage)
     ..aInt64(1, _omitFieldNames ? '' : 'upload')
     ..aInt64(2, _omitFieldNames ? '' : 'download')
     ..aInt64(3, _omitFieldNames ? '' : 'total')
@@ -243,19 +263,22 @@ class SubscriptionInfo extends $pb.GeneratedMessage {
   SubscriptionInfo clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   SubscriptionInfo copyWith(void Function(SubscriptionInfo) updates) =>
-      super.copyWith((message) => updates(message as SubscriptionInfo)) as SubscriptionInfo;
+      super.copyWith((message) => updates(message as SubscriptionInfo))
+          as SubscriptionInfo;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SubscriptionInfo() / SubscriptionInfo.new instead')
   static SubscriptionInfo create() => SubscriptionInfo._();
+  static $pb.GeneratedMessage $_createMessage() => SubscriptionInfo._();
   @$core.override
-  SubscriptionInfo createEmptyInstance() => create();
-  static $pb.PbList<SubscriptionInfo> createRepeated() => $pb.PbList<SubscriptionInfo>();
+  SubscriptionInfo createEmptyInstance() => SubscriptionInfo._();
   @$core.pragma('dart2js:noInline')
   static SubscriptionInfo getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscriptionInfo>(create);
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscriptionInfo>(
+          SubscriptionInfo.$_createMessage);
   static SubscriptionInfo? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -313,5 +336,7 @@ class SubscriptionInfo extends $pb.GeneratedMessage {
   void clearSupportUrl() => $_clearField(6);
 }
 
-const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');
-const $core.bool _omitMessageNames = $core.bool.fromEnvironment('protobuf.omit_message_names');
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

@@ -72,7 +72,7 @@ endif()
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 
-# Hiddify-core 6.1.0 engine. The engine is renamed to MAProxyCore.exe; the
+# Hiddify-core 6.2.1 engine. The engine is renamed to MAProxyCore.exe; the
 # Hiddify core library itself keeps its upstream filename because the engine
 # loads it by that name.
 set(HIDDIFY_CORE_WIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/win64")

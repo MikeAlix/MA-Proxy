@@ -2,13 +2,13 @@
 
 MA Proxy is a thin client for Windows and Android built on Hiddify-core.
 
-## Hiddify-core 6.1.0
+## Hiddify-core 6.2.1
 
 The `MAProxyCore.exe`, `hiddify-core.dll` and `libcronet.dll` files in this
-folder come from Hiddify-core 6.1.0:
+folder come from Hiddify-core 6.2.1:
 
 - https://github.com/hiddify/hiddify-core
-- https://github.com/hiddify/hiddify-core/releases/tag/v6.1.0
+- https://github.com/hiddify/hiddify-core/releases/tag/v6.2.1
 - License: GNU GPL v3 or later (the distribution also carries the upstream
   name/branding clause of Hiddify-core / hiddify-sing-box).
 
@@ -22,12 +22,11 @@ as required by GPL. The engine's GPL v3 licence applies.
 
 ### Android library (`hiddify-core.aar`)
 
-The Android build bundles `android/app/libs/hiddify-core.aar` (215,971,757
+The Android build bundles `android/app/libs/hiddify-core.aar` (206,618,905
 bytes, extracted unmodified from `hiddify-lib-android.tar.gz` of the Hiddify-core
-6.1.0 release: `https://github.com/hiddify/hiddify-core/releases/download/v6.1.0/hiddify-lib-android.tar.gz`).
-It is the gomobile binding of Hiddify-core / libbox (`go.libbox.gojni`,
-`com.hiddify.core.libbox.*`, `com.hiddify.core.mobile.*`) and contains the Go
-engine as `libhiddify-core.so` for arm64-v8a, armeabi-v7a, x86 and x86_64.
+6.2.1 release: `https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-lib-android.tar.gz`).
+It is the Kotlin/gomobile binding of Hiddify-core / platform-ffi (`com.hiddify.core.*`)
+and contains the Go engine as `libhiddifycore.so` for arm64-v8a, armeabi-v7a, x86 and x86_64.
 
 - License: GNU GPL v3 or later, with the same upstream additional
   permissions/restrictions (Section 7 terms: forks must be published
@@ -52,9 +51,7 @@ Hiddify-core wraps hiddify-sing-box, a fork of sing-box:
 - License: GNU GPL v3 or later, plus the upstream name/branding clause.
 
 The gRPC/protobuf stubs under `lib/hiddify/generated` are generated from the
-Hiddify-core `.proto` files and are covered by the same license. The generated
-files were copied from the Hiddify app repository for compatibility with the
-6.1.0 core.
+Hiddify-core 6.2.1 `.proto` files and are covered by the same license.
 
 Hiddify app (reference for the generated stubs and the core API):
 

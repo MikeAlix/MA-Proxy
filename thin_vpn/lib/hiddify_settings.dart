@@ -43,10 +43,10 @@ class AppSettings {
     this.autoStart = true,
     this.perAppEnabled = false,
     this.autoSelect = true,
+    this.selectedNodeTag,
     this.domainMode = 'ruDirect',
     this.language = 'ru',
     this.autoUpdateMinutes = 60,
-    this.smartAutoSelect = true,
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
     this.tlsFragment = false,
@@ -61,13 +61,13 @@ class AppSettings {
   bool autoStart;
   bool perAppEnabled;
   bool autoSelect;
+  /// Last manually chosen node (persisted together with autoSelect=false).
+  String? selectedNodeTag;
   String domainMode;
   String language;
   /// How often URL subscriptions are refreshed in the background.
   /// 0 disables automatic checks.  Allowed: 0, 30, 60, 180, 360, 720, 1440.
   int autoUpdateMinutes;
-  /// Rank auto-best candidates by real download speed as well as URL-test delay.
-  bool smartAutoSelect;
   /// Android profile: 60 s URL tests, prefer TCP/TLS and trust UDP-only
   /// protocols only after a successful speed probe.
   bool mobileProfile;
@@ -119,10 +119,10 @@ class AppSettings {
         'autoStart': autoStart,
         'perAppEnabled': perAppEnabled,
         'autoSelect': autoSelect,
+        'selectedNodeTag': selectedNodeTag,
         'domainMode': domainMode,
         'language': language,
         'autoUpdateMinutes': autoUpdateMinutes,
-        'smartAutoSelect': smartAutoSelect,
         'mobileProfile': mobileProfile,
         'russianTestUrl': normalizedTestUrl,
         'tlsFragment': tlsFragment,
@@ -144,11 +144,11 @@ class AppSettings {
       autoStart: json['autoStart'] != false,
       perAppEnabled: json['perAppEnabled'] == true,
       autoSelect: json['autoSelect'] != false,
+      selectedNodeTag: json['selectedNodeTag']?.toString(),
       domainMode: domainMode == 'allProxy' ? 'allProxy' : 'ruDirect',
       language: language == 'en' ? 'en' : 'ru',
       autoUpdateMinutes:
           AppSettings.autoUpdateChoices.contains(updateMinutes) ? updateMinutes : 60,
-      smartAutoSelect: json['smartAutoSelect'] != false,
       mobileProfile: json['mobileProfile'] != false,
       russianTestUrl: json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,
       tlsFragment: json['tlsFragment'] == true,

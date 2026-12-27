@@ -20,6 +20,12 @@ const Set<String> udpOnlyProtocols = {
 /// A later quality-score change must beat the current node by this factor.
 const double autoBestSpeedImprovement = 1.15;
 
+/// Neutral speed assumption for a reachable node that has not produced a
+/// speed result yet (half of the best measured speed). This keeps an
+/// unmeasured low-ping node from being silently excluded just because the
+/// first/only speed test that finished belongs to Mieru or another node.
+const double autoBestUnmeasuredSpeedPrior = 0.5;
+
 typedef AutoBestCandidate = ({
   String tag,
   int delay,
@@ -70,14 +76,17 @@ List<AutoBestCandidate> _candidates({
   final maxSpeed = measured.isEmpty
       ? 1
       : measured.map((c) => c.speed).reduce(math.max);
-  final minDelay = measured.isEmpty
-      ? 1
-      : measured.map((c) => c.delay).reduce(math.min);
+  // Normalize latency against every reachable candidate, including a node
+  // whose speed test is still queued; otherwise its 2× lower ping could be
+  // lost when the only measured node has a higher delay.
+  final minDelay = raw.map((c) => c.delay).reduce(math.min);
 
   return raw.map((c) {
-    final score = c.measuredSpeed
-        ? ((c.speed / maxSpeed) + (minDelay / c.delay)) / 2
-        : 0.0;
+    final speedNorm = c.measuredSpeed
+        ? c.speed / maxSpeed
+        : (measured.isEmpty ? 0.0 : autoBestUnmeasuredSpeedPrior);
+    final latencyNorm = minDelay / c.delay;
+    final score = (speedNorm + latencyNorm) / 2;
     return (
       tag: c.tag,
       delay: c.delay,
@@ -90,9 +99,10 @@ List<AutoBestCandidate> _candidates({
 
 /// Picks the best measured, selectable auto-best node.
 ///
-/// With [useQuality] and at least one fresh download speed result, only nodes
-/// with a real speed measurement compete, ranked by the balanced normalized
-/// average of download speed and RTT (equal weights).
+/// With [useQuality] and at least one fresh download speed result, all
+/// reachable nodes compete, ranked by the balanced normalized average of
+/// download speed and RTT (equal weights). A node without a speed result uses
+/// a neutral 0.5 speed prior until its own measurement arrives.
 /// Until speed results exist (or when quality ranking is off) this falls back
 /// to the lowest URL-test delay.
 ///
@@ -117,18 +127,15 @@ AutoBestCandidate? fastestAutoCandidate({
   );
   if (candidates.isEmpty) return null;
 
-  if (useQuality) {
-    final measured = candidates.where((c) => c.measuredSpeed).toList();
-    if (measured.isNotEmpty) {
-      measured.sort((a, b) {
-        final byScore = b.score.compareTo(a.score);
-        if (byScore != 0) return byScore;
-        final byDelay = a.delay.compareTo(b.delay);
-        if (byDelay != 0) return byDelay;
-        return a.tag.compareTo(b.tag);
-      });
-      return measured.first;
-    }
+  if (useQuality && candidates.any((c) => c.measuredSpeed)) {
+    candidates.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      final byDelay = a.delay.compareTo(b.delay);
+      if (byDelay != 0) return byDelay;
+      return a.tag.compareTo(b.tag);
+    });
+    return candidates.first;
   }
 
   candidates.sort((a, b) {
@@ -214,8 +221,7 @@ bool shouldSwitchAutoCandidate({
 }) {
   if (current == null) return true;
   if (current.tag == best.tag) return false;
-  if (useQuality && best.measuredSpeed) {
-    if (!current.measuredSpeed) return true;
+  if (useQuality && (best.measuredSpeed || current.measuredSpeed)) {
     if (force) return best.score > current.score;
     return best.score > current.score * autoBestSpeedImprovement;
   }

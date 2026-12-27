@@ -8,7 +8,8 @@
 // ignore_for_file: constant_identifier_names
 // ignore_for_file: curly_braces_in_flow_control_structures
 // ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
-// ignore_for_file: non_constant_identifier_names, unused_import
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
 
 import 'dart:convert' as $convert;
 import 'dart:core' as $core;
@@ -25,9 +26,9 @@ const ProfileRequest$json = {
 };
 
 /// Descriptor for `ProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List profileRequestDescriptor =
-    $convert.base64Decode('Cg5Qcm9maWxlUmVxdWVzdBIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRIQCg'
-        'N1cmwYAyABKAlSA3VybA==');
+final $typed_data.Uint8List profileRequestDescriptor = $convert.base64Decode(
+    'Cg5Qcm9maWxlUmVxdWVzdBIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRIQCg'
+    'N1cmwYAyABKAlSA3VybA==');
 
 @$core.Deprecated('Use addProfileRequestDescriptor instead')
 const AddProfileRequest$json = {
@@ -41,39 +42,67 @@ const AddProfileRequest$json = {
 };
 
 /// Descriptor for `AddProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List addProfileRequestDescriptor =
-    $convert.base64Decode('ChFBZGRQcm9maWxlUmVxdWVzdBIQCgN1cmwYASABKAlSA3VybBIYCgdjb250ZW50GAIgASgJUg'
-        'djb250ZW50EhIKBG5hbWUYAyABKAlSBG5hbWUSJAoObWFya19hc19hY3RpdmUYBCABKAhSDG1h'
-        'cmtBc0FjdGl2ZQ==');
+final $typed_data.Uint8List addProfileRequestDescriptor = $convert.base64Decode(
+    'ChFBZGRQcm9maWxlUmVxdWVzdBIQCgN1cmwYASABKAlSA3VybBIYCgdjb250ZW50GAIgASgJUg'
+    'djb250ZW50EhIKBG5hbWUYAyABKAlSBG5hbWUSJAoObWFya19hc19hY3RpdmUYBCABKAhSDG1h'
+    'cmtBc0FjdGl2ZQ==');
 
 @$core.Deprecated('Use profileResponseDescriptor instead')
 const ProfileResponse$json = {
   '1': 'ProfileResponse',
   '2': [
-    {'1': 'profile', '3': 1, '4': 1, '5': 11, '6': '.profile.ProfileEntity', '10': 'profile'},
-    {'1': 'response_code', '3': 2, '4': 1, '5': 14, '6': '.hcommon.ResponseCode', '10': 'responseCode'},
+    {
+      '1': 'profile',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.profile.ProfileEntity',
+      '10': 'profile'
+    },
+    {
+      '1': 'response_code',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.hcommon.ResponseCode',
+      '10': 'responseCode'
+    },
     {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
   ],
 };
 
 /// Descriptor for `ProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List profileResponseDescriptor =
-    $convert.base64Decode('Cg9Qcm9maWxlUmVzcG9uc2USMAoHcHJvZmlsZRgBIAEoCzIWLnByb2ZpbGUuUHJvZmlsZUVudG'
-        'l0eVIHcHJvZmlsZRI6Cg1yZXNwb25zZV9jb2RlGAIgASgOMhUuaGNvbW1vbi5SZXNwb25zZUNv'
-        'ZGVSDHJlc3BvbnNlQ29kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdl');
+final $typed_data.Uint8List profileResponseDescriptor = $convert.base64Decode(
+    'Cg9Qcm9maWxlUmVzcG9uc2USMAoHcHJvZmlsZRgBIAEoCzIWLnByb2ZpbGUuUHJvZmlsZUVudG'
+    'l0eVIHcHJvZmlsZRI6Cg1yZXNwb25zZV9jb2RlGAIgASgOMhUuaGNvbW1vbi5SZXNwb25zZUNv'
+    'ZGVSDHJlc3BvbnNlQ29kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdl');
 
 @$core.Deprecated('Use multiProfilesResponseDescriptor instead')
 const MultiProfilesResponse$json = {
   '1': 'MultiProfilesResponse',
   '2': [
-    {'1': 'profiles', '3': 1, '4': 3, '5': 11, '6': '.profile.ProfileEntity', '10': 'profiles'},
-    {'1': 'response_code', '3': 2, '4': 1, '5': 14, '6': '.hcommon.ResponseCode', '10': 'responseCode'},
+    {
+      '1': 'profiles',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.profile.ProfileEntity',
+      '10': 'profiles'
+    },
+    {
+      '1': 'response_code',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.hcommon.ResponseCode',
+      '10': 'responseCode'
+    },
     {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
   ],
 };
 
 /// Descriptor for `MultiProfilesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List multiProfilesResponseDescriptor =
-    $convert.base64Decode('ChVNdWx0aVByb2ZpbGVzUmVzcG9uc2USMgoIcHJvZmlsZXMYASADKAsyFi5wcm9maWxlLlByb2'
-        'ZpbGVFbnRpdHlSCHByb2ZpbGVzEjoKDXJlc3BvbnNlX2NvZGUYAiABKA4yFS5oY29tbW9uLlJl'
-        'c3BvbnNlQ29kZVIMcmVzcG9uc2VDb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
+final $typed_data.Uint8List multiProfilesResponseDescriptor = $convert.base64Decode(
+    'ChVNdWx0aVByb2ZpbGVzUmVzcG9uc2USMgoIcHJvZmlsZXMYASADKAsyFi5wcm9maWxlLlByb2'
+    'ZpbGVFbnRpdHlSCHByb2ZpbGVzEjoKDXJlc3BvbnNlX2NvZGUYAiABKA4yFS5oY29tbW9uLlJl'
+    'c3BvbnNlQ29kZVIMcmVzcG9uc2VDb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');

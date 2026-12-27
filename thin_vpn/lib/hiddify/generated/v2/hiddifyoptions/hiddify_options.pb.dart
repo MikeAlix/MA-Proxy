@@ -8,7 +8,7 @@
 // ignore_for_file: constant_identifier_names
 // ignore_for_file: curly_braces_in_flow_control_structures
 // ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
 import 'dart:core' as $core;
 
@@ -44,7 +44,7 @@ class HiddifyOptions extends $pb.GeneratedMessage {
     URLTestOptions? urlTestOptions,
     RouteOptions? routeOptions,
   }) {
-    final result = create();
+    final result = HiddifyOptions._();
     if (enableFullConfig != null) result.enableFullConfig = enableFullConfig;
     if (logLevel != null) result.logLevel = logLevel;
     if (logFile != null) result.logFile = logFile;
@@ -53,7 +53,8 @@ class HiddifyOptions extends $pb.GeneratedMessage {
     if (webSecret != null) result.webSecret = webSecret;
     if (region != null) result.region = region;
     if (blockAds != null) result.blockAds = blockAds;
-    if (useXrayCoreWhenPossible != null) result.useXrayCoreWhenPossible = useXrayCoreWhenPossible;
+    if (useXrayCoreWhenPossible != null)
+      result.useXrayCoreWhenPossible = useXrayCoreWhenPossible;
     if (rules != null) result.rules.addAll(rules);
     if (warp != null) result.warp = warp;
     if (warp2 != null) result.warp2 = warp2;
@@ -70,48 +71,65 @@ class HiddifyOptions extends $pb.GeneratedMessage {
 
   factory HiddifyOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory HiddifyOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      HiddifyOptions()..mergeFromBuffer(data, registry);
+  factory HiddifyOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HiddifyOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'HiddifyOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'HiddifyOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: HiddifyOptions.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'enableFullConfig')
     ..aOS(2, _omitFieldNames ? '' : 'logLevel')
     ..aOS(3, _omitFieldNames ? '' : 'logFile')
     ..aOB(4, _omitFieldNames ? '' : 'enableClashApi')
-    ..aI(5, _omitFieldNames ? '' : 'clashApiPort', fieldType: $pb.PbFieldType.OU3)
+    ..aI(5, _omitFieldNames ? '' : 'clashApiPort',
+        fieldType: $pb.PbFieldType.OU3)
     ..aOS(6, _omitFieldNames ? '' : 'webSecret')
     ..aOS(7, _omitFieldNames ? '' : 'region')
     ..aOB(8, _omitFieldNames ? '' : 'blockAds')
     ..aOB(9, _omitFieldNames ? '' : 'useXrayCoreWhenPossible')
-    ..pPM<Rule>(10, _omitFieldNames ? '' : 'rules', subBuilder: Rule.create)
-    ..aOM<WarpOptions>(11, _omitFieldNames ? '' : 'warp', subBuilder: WarpOptions.create)
-    ..aOM<WarpOptions>(12, _omitFieldNames ? '' : 'warp2', subBuilder: WarpOptions.create)
-    ..aOM<MuxOptions>(13, _omitFieldNames ? '' : 'mux', subBuilder: MuxOptions.create)
-    ..aOM<TLSTricks>(14, _omitFieldNames ? '' : 'tlsTricks', subBuilder: TLSTricks.create)
-    ..aOM<DNSOptions>(15, _omitFieldNames ? '' : 'dnsOptions', subBuilder: DNSOptions.create)
-    ..aOM<InboundOptions>(16, _omitFieldNames ? '' : 'inboundOptions', subBuilder: InboundOptions.create)
-    ..aOM<URLTestOptions>(17, _omitFieldNames ? '' : 'urlTestOptions', subBuilder: URLTestOptions.create)
-    ..aOM<RouteOptions>(18, _omitFieldNames ? '' : 'routeOptions', subBuilder: RouteOptions.create)
+    ..pPM<Rule>(10, _omitFieldNames ? '' : 'rules',
+        subBuilder: Rule.$_createMessage)
+    ..aOM<WarpOptions>(11, _omitFieldNames ? '' : 'warp',
+        subBuilder: WarpOptions.$_createMessage)
+    ..aOM<WarpOptions>(12, _omitFieldNames ? '' : 'warp2',
+        subBuilder: WarpOptions.$_createMessage)
+    ..aOM<MuxOptions>(13, _omitFieldNames ? '' : 'mux',
+        subBuilder: MuxOptions.$_createMessage)
+    ..aOM<TLSTricks>(14, _omitFieldNames ? '' : 'tlsTricks',
+        subBuilder: TLSTricks.$_createMessage)
+    ..aOM<DNSOptions>(15, _omitFieldNames ? '' : 'dnsOptions',
+        subBuilder: DNSOptions.$_createMessage)
+    ..aOM<InboundOptions>(16, _omitFieldNames ? '' : 'inboundOptions',
+        subBuilder: InboundOptions.$_createMessage)
+    ..aOM<URLTestOptions>(17, _omitFieldNames ? '' : 'urlTestOptions',
+        subBuilder: URLTestOptions.$_createMessage)
+    ..aOM<RouteOptions>(18, _omitFieldNames ? '' : 'routeOptions',
+        subBuilder: RouteOptions.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   HiddifyOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   HiddifyOptions copyWith(void Function(HiddifyOptions) updates) =>
-      super.copyWith((message) => updates(message as HiddifyOptions)) as HiddifyOptions;
+      super.copyWith((message) => updates(message as HiddifyOptions))
+          as HiddifyOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HiddifyOptions() / HiddifyOptions.new instead')
   static HiddifyOptions create() => HiddifyOptions._();
+  static $pb.GeneratedMessage $_createMessage() => HiddifyOptions._();
   @$core.override
-  HiddifyOptions createEmptyInstance() => create();
-  static $pb.PbList<HiddifyOptions> createRepeated() => $pb.PbList<HiddifyOptions>();
+  HiddifyOptions createEmptyInstance() => HiddifyOptions._();
   @$core.pragma('dart2js:noInline')
-  static HiddifyOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HiddifyOptions>(create);
+  static HiddifyOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HiddifyOptions>(
+          HiddifyOptions.$_createMessage);
   static HiddifyOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -295,7 +313,7 @@ class IntRange extends $pb.GeneratedMessage {
     $core.int? from,
     $core.int? to,
   }) {
-    final result = create();
+    final result = IntRange._();
     if (from != null) result.from = from;
     if (to != null) result.to = to;
     return result;
@@ -305,12 +323,15 @@ class IntRange extends $pb.GeneratedMessage {
 
   factory IntRange.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory IntRange.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      IntRange()..mergeFromBuffer(data, registry);
+  factory IntRange.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IntRange()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'IntRange',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IntRange',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: IntRange.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'from')
     ..aI(2, _omitFieldNames ? '' : 'to')
     ..hasRequiredFields = false;
@@ -325,12 +346,14 @@ class IntRange extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use IntRange() / IntRange.new instead')
   static IntRange create() => IntRange._();
+  static $pb.GeneratedMessage $_createMessage() => IntRange._();
   @$core.override
-  IntRange createEmptyInstance() => create();
-  static $pb.PbList<IntRange> createRepeated() => $pb.PbList<IntRange>();
+  IntRange createEmptyInstance() => IntRange._();
   @$core.pragma('dart2js:noInline')
-  static IntRange getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<IntRange>(create);
+  static IntRange getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<IntRange>(IntRange.$_createMessage);
   static IntRange? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -364,12 +387,15 @@ class DNSOptions extends $pb.GeneratedMessage {
     $core.bool? enableFakeDns,
     $core.bool? enableDnsRouting,
   }) {
-    final result = create();
+    final result = DNSOptions._();
     if (remoteDnsAddress != null) result.remoteDnsAddress = remoteDnsAddress;
-    if (remoteDnsDomainStrategy != null) result.remoteDnsDomainStrategy = remoteDnsDomainStrategy;
+    if (remoteDnsDomainStrategy != null)
+      result.remoteDnsDomainStrategy = remoteDnsDomainStrategy;
     if (directDnsAddress != null) result.directDnsAddress = directDnsAddress;
-    if (directDnsDomainStrategy != null) result.directDnsDomainStrategy = directDnsDomainStrategy;
-    if (independentDnsCache != null) result.independentDnsCache = independentDnsCache;
+    if (directDnsDomainStrategy != null)
+      result.directDnsDomainStrategy = directDnsDomainStrategy;
+    if (independentDnsCache != null)
+      result.independentDnsCache = independentDnsCache;
     if (enableFakeDns != null) result.enableFakeDns = enableFakeDns;
     if (enableDnsRouting != null) result.enableDnsRouting = enableDnsRouting;
     return result;
@@ -379,16 +405,21 @@ class DNSOptions extends $pb.GeneratedMessage {
 
   factory DNSOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory DNSOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      DNSOptions()..mergeFromBuffer(data, registry);
+  factory DNSOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DNSOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'DNSOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DNSOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: DNSOptions.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'remoteDnsAddress')
-    ..aE<DomainStrategy>(2, _omitFieldNames ? '' : 'remoteDnsDomainStrategy', enumValues: DomainStrategy.values)
+    ..aE<DomainStrategy>(2, _omitFieldNames ? '' : 'remoteDnsDomainStrategy',
+        enumValues: DomainStrategy.values)
     ..aOS(3, _omitFieldNames ? '' : 'directDnsAddress')
-    ..aE<DomainStrategy>(4, _omitFieldNames ? '' : 'directDnsDomainStrategy', enumValues: DomainStrategy.values)
+    ..aE<DomainStrategy>(4, _omitFieldNames ? '' : 'directDnsDomainStrategy',
+        enumValues: DomainStrategy.values)
     ..aOB(5, _omitFieldNames ? '' : 'independentDnsCache')
     ..aOB(6, _omitFieldNames ? '' : 'enableFakeDns')
     ..aOB(7, _omitFieldNames ? '' : 'enableDnsRouting')
@@ -404,12 +435,14 @@ class DNSOptions extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DNSOptions() / DNSOptions.new instead')
   static DNSOptions create() => DNSOptions._();
+  static $pb.GeneratedMessage $_createMessage() => DNSOptions._();
   @$core.override
-  DNSOptions createEmptyInstance() => create();
-  static $pb.PbList<DNSOptions> createRepeated() => $pb.PbList<DNSOptions>();
+  DNSOptions createEmptyInstance() => DNSOptions._();
   @$core.pragma('dart2js:noInline')
-  static DNSOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DNSOptions>(create);
+  static DNSOptions getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DNSOptions>(DNSOptions.$_createMessage);
   static DNSOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -491,7 +524,7 @@ class InboundOptions extends $pb.GeneratedMessage {
     $core.String? tunStack,
     $core.int? redirectPort,
   }) {
-    final result = create();
+    final result = InboundOptions._();
     if (enableTun != null) result.enableTun = enableTun;
     if (enableTunService != null) result.enableTunService = enableTunService;
     if (setSystemProxy != null) result.setSystemProxy = setSystemProxy;
@@ -509,12 +542,15 @@ class InboundOptions extends $pb.GeneratedMessage {
 
   factory InboundOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory InboundOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      InboundOptions()..mergeFromBuffer(data, registry);
+  factory InboundOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InboundOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'InboundOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InboundOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: InboundOptions.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'enableTun')
     ..aOB(2, _omitFieldNames ? '' : 'enableTunService')
     ..aOB(3, _omitFieldNames ? '' : 'setSystemProxy')
@@ -524,25 +560,30 @@ class InboundOptions extends $pb.GeneratedMessage {
     ..aI(7, _omitFieldNames ? '' : 'mtu', fieldType: $pb.PbFieldType.OU3)
     ..aOB(8, _omitFieldNames ? '' : 'strictRoute')
     ..aOS(9, _omitFieldNames ? '' : 'tunStack')
-    ..aI(10, _omitFieldNames ? '' : 'redirectPort', fieldType: $pb.PbFieldType.OU3)
+    ..aI(10, _omitFieldNames ? '' : 'redirectPort',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   InboundOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   InboundOptions copyWith(void Function(InboundOptions) updates) =>
-      super.copyWith((message) => updates(message as InboundOptions)) as InboundOptions;
+      super.copyWith((message) => updates(message as InboundOptions))
+          as InboundOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use InboundOptions() / InboundOptions.new instead')
   static InboundOptions create() => InboundOptions._();
+  static $pb.GeneratedMessage $_createMessage() => InboundOptions._();
   @$core.override
-  InboundOptions createEmptyInstance() => create();
-  static $pb.PbList<InboundOptions> createRepeated() => $pb.PbList<InboundOptions>();
+  InboundOptions createEmptyInstance() => InboundOptions._();
   @$core.pragma('dart2js:noInline')
-  static InboundOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<InboundOptions>(create);
+  static InboundOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<InboundOptions>(
+          InboundOptions.$_createMessage);
   static InboundOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -643,7 +684,7 @@ class URLTestOptions extends $pb.GeneratedMessage {
     $core.String? connectionTestUrl,
     $fixnum.Int64? urlTestInterval,
   }) {
-    final result = create();
+    final result = URLTestOptions._();
     if (connectionTestUrl != null) result.connectionTestUrl = connectionTestUrl;
     if (urlTestInterval != null) result.urlTestInterval = urlTestInterval;
     return result;
@@ -653,12 +694,15 @@ class URLTestOptions extends $pb.GeneratedMessage {
 
   factory URLTestOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory URLTestOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      URLTestOptions()..mergeFromBuffer(data, registry);
+  factory URLTestOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      URLTestOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'URLTestOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'URLTestOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: URLTestOptions.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'connectionTestUrl')
     ..aInt64(2, _omitFieldNames ? '' : 'urlTestInterval')
     ..hasRequiredFields = false;
@@ -667,18 +711,22 @@ class URLTestOptions extends $pb.GeneratedMessage {
   URLTestOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   URLTestOptions copyWith(void Function(URLTestOptions) updates) =>
-      super.copyWith((message) => updates(message as URLTestOptions)) as URLTestOptions;
+      super.copyWith((message) => updates(message as URLTestOptions))
+          as URLTestOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use URLTestOptions() / URLTestOptions.new instead')
   static URLTestOptions create() => URLTestOptions._();
+  static $pb.GeneratedMessage $_createMessage() => URLTestOptions._();
   @$core.override
-  URLTestOptions createEmptyInstance() => create();
-  static $pb.PbList<URLTestOptions> createRepeated() => $pb.PbList<URLTestOptions>();
+  URLTestOptions createEmptyInstance() => URLTestOptions._();
   @$core.pragma('dart2js:noInline')
-  static URLTestOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<URLTestOptions>(create);
+  static URLTestOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<URLTestOptions>(
+          URLTestOptions.$_createMessage);
   static URLTestOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -709,11 +757,13 @@ class RouteOptions extends $pb.GeneratedMessage {
     $core.bool? bypassLan,
     $core.bool? allowConnectionFromLan,
   }) {
-    final result = create();
-    if (resolveDestination != null) result.resolveDestination = resolveDestination;
+    final result = RouteOptions._();
+    if (resolveDestination != null)
+      result.resolveDestination = resolveDestination;
     if (ipv6Mode != null) result.ipv6Mode = ipv6Mode;
     if (bypassLan != null) result.bypassLan = bypassLan;
-    if (allowConnectionFromLan != null) result.allowConnectionFromLan = allowConnectionFromLan;
+    if (allowConnectionFromLan != null)
+      result.allowConnectionFromLan = allowConnectionFromLan;
     return result;
   }
 
@@ -721,14 +771,18 @@ class RouteOptions extends $pb.GeneratedMessage {
 
   factory RouteOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory RouteOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      RouteOptions()..mergeFromBuffer(data, registry);
+  factory RouteOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RouteOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'RouteOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RouteOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: RouteOptions.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'resolveDestination')
-    ..aE<DomainStrategy>(2, _omitFieldNames ? '' : 'ipv6Mode', enumValues: DomainStrategy.values)
+    ..aE<DomainStrategy>(2, _omitFieldNames ? '' : 'ipv6Mode',
+        enumValues: DomainStrategy.values)
     ..aOB(3, _omitFieldNames ? '' : 'bypassLan')
     ..aOB(4, _omitFieldNames ? '' : 'allowConnectionFromLan')
     ..hasRequiredFields = false;
@@ -737,18 +791,22 @@ class RouteOptions extends $pb.GeneratedMessage {
   RouteOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   RouteOptions copyWith(void Function(RouteOptions) updates) =>
-      super.copyWith((message) => updates(message as RouteOptions)) as RouteOptions;
+      super.copyWith((message) => updates(message as RouteOptions))
+          as RouteOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RouteOptions() / RouteOptions.new instead')
   static RouteOptions create() => RouteOptions._();
+  static $pb.GeneratedMessage $_createMessage() => RouteOptions._();
   @$core.override
-  RouteOptions createEmptyInstance() => create();
-  static $pb.PbList<RouteOptions> createRepeated() => $pb.PbList<RouteOptions>();
+  RouteOptions createEmptyInstance() => RouteOptions._();
   @$core.pragma('dart2js:noInline')
-  static RouteOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RouteOptions>(create);
+  static RouteOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RouteOptions>(
+          RouteOptions.$_createMessage);
   static RouteOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -799,7 +857,7 @@ class TLSTricks extends $pb.GeneratedMessage {
     $core.bool? enablePadding,
     IntRange? paddingSize,
   }) {
-    final result = create();
+    final result = TLSTricks._();
     if (enableFragment != null) result.enableFragment = enableFragment;
     if (fragmentSize != null) result.fragmentSize = fragmentSize;
     if (fragmentSleep != null) result.fragmentSleep = fragmentSleep;
@@ -813,18 +871,24 @@ class TLSTricks extends $pb.GeneratedMessage {
 
   factory TLSTricks.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory TLSTricks.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      TLSTricks()..mergeFromBuffer(data, registry);
+  factory TLSTricks.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TLSTricks()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'TLSTricks',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TLSTricks',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: TLSTricks.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'enableFragment')
-    ..aOM<IntRange>(2, _omitFieldNames ? '' : 'fragmentSize', subBuilder: IntRange.create)
-    ..aOM<IntRange>(3, _omitFieldNames ? '' : 'fragmentSleep', subBuilder: IntRange.create)
+    ..aOM<IntRange>(2, _omitFieldNames ? '' : 'fragmentSize',
+        subBuilder: IntRange.$_createMessage)
+    ..aOM<IntRange>(3, _omitFieldNames ? '' : 'fragmentSleep',
+        subBuilder: IntRange.$_createMessage)
     ..aOB(4, _omitFieldNames ? '' : 'mixedSniCase')
     ..aOB(5, _omitFieldNames ? '' : 'enablePadding')
-    ..aOM<IntRange>(6, _omitFieldNames ? '' : 'paddingSize', subBuilder: IntRange.create)
+    ..aOM<IntRange>(6, _omitFieldNames ? '' : 'paddingSize',
+        subBuilder: IntRange.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -837,12 +901,14 @@ class TLSTricks extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TLSTricks() / TLSTricks.new instead')
   static TLSTricks create() => TLSTricks._();
+  static $pb.GeneratedMessage $_createMessage() => TLSTricks._();
   @$core.override
-  TLSTricks createEmptyInstance() => create();
-  static $pb.PbList<TLSTricks> createRepeated() => $pb.PbList<TLSTricks>();
+  TLSTricks createEmptyInstance() => TLSTricks._();
   @$core.pragma('dart2js:noInline')
-  static TLSTricks getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TLSTricks>(create);
+  static TLSTricks getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TLSTricks>(TLSTricks.$_createMessage);
   static TLSTricks? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -915,7 +981,7 @@ class MuxOptions extends $pb.GeneratedMessage {
     $core.int? maxStreams,
     $core.String? protocol,
   }) {
-    final result = create();
+    final result = MuxOptions._();
     if (enable != null) result.enable = enable;
     if (padding != null) result.padding = padding;
     if (maxStreams != null) result.maxStreams = maxStreams;
@@ -927,12 +993,15 @@ class MuxOptions extends $pb.GeneratedMessage {
 
   factory MuxOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory MuxOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      MuxOptions()..mergeFromBuffer(data, registry);
+  factory MuxOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MuxOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MuxOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MuxOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: MuxOptions.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'enable')
     ..aOB(2, _omitFieldNames ? '' : 'padding')
     ..aI(3, _omitFieldNames ? '' : 'maxStreams')
@@ -949,12 +1018,14 @@ class MuxOptions extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MuxOptions() / MuxOptions.new instead')
   static MuxOptions create() => MuxOptions._();
+  static $pb.GeneratedMessage $_createMessage() => MuxOptions._();
   @$core.override
-  MuxOptions createEmptyInstance() => create();
-  static $pb.PbList<MuxOptions> createRepeated() => $pb.PbList<MuxOptions>();
+  MuxOptions createEmptyInstance() => MuxOptions._();
   @$core.pragma('dart2js:noInline')
-  static MuxOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MuxOptions>(create);
+  static MuxOptions getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MuxOptions>(MuxOptions.$_createMessage);
   static MuxOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1010,7 +1081,7 @@ class WarpOptions extends $pb.GeneratedMessage {
     $core.int? cleanPort,
     WarpAccount? account,
   }) {
-    final result = create();
+    final result = WarpOptions._();
     if (id != null) result.id = id;
     if (enableWarp != null) result.enableWarp = enableWarp;
     if (mode != null) result.mode = mode;
@@ -1029,41 +1100,52 @@ class WarpOptions extends $pb.GeneratedMessage {
 
   factory WarpOptions.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory WarpOptions.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      WarpOptions()..mergeFromBuffer(data, registry);
+  factory WarpOptions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WarpOptions()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WarpOptions',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WarpOptions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: WarpOptions.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'id')
     ..aOB(2, _omitFieldNames ? '' : 'enableWarp')
     ..aOS(3, _omitFieldNames ? '' : 'mode')
-    ..aOM<WarpWireguardConfig>(5, _omitFieldNames ? '' : 'wireguardConfig', subBuilder: WarpWireguardConfig.create)
+    ..aOM<WarpWireguardConfig>(5, _omitFieldNames ? '' : 'wireguardConfig',
+        subBuilder: WarpWireguardConfig.$_createMessage)
     ..aOS(6, _omitFieldNames ? '' : 'fakePackets')
-    ..aOM<IntRange>(7, _omitFieldNames ? '' : 'fakePacketSize', subBuilder: IntRange.create)
-    ..aOM<IntRange>(8, _omitFieldNames ? '' : 'fakePacketDelay', subBuilder: IntRange.create)
+    ..aOM<IntRange>(7, _omitFieldNames ? '' : 'fakePacketSize',
+        subBuilder: IntRange.$_createMessage)
+    ..aOM<IntRange>(8, _omitFieldNames ? '' : 'fakePacketDelay',
+        subBuilder: IntRange.$_createMessage)
     ..aOS(9, _omitFieldNames ? '' : 'fakePacketMode')
     ..aOS(10, _omitFieldNames ? '' : 'cleanIp')
     ..aI(11, _omitFieldNames ? '' : 'cleanPort', fieldType: $pb.PbFieldType.OU3)
-    ..aOM<WarpAccount>(12, _omitFieldNames ? '' : 'account', subBuilder: WarpAccount.create)
+    ..aOM<WarpAccount>(12, _omitFieldNames ? '' : 'account',
+        subBuilder: WarpAccount.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   WarpOptions clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   WarpOptions copyWith(void Function(WarpOptions) updates) =>
-      super.copyWith((message) => updates(message as WarpOptions)) as WarpOptions;
+      super.copyWith((message) => updates(message as WarpOptions))
+          as WarpOptions;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WarpOptions() / WarpOptions.new instead')
   static WarpOptions create() => WarpOptions._();
+  static $pb.GeneratedMessage $_createMessage() => WarpOptions._();
   @$core.override
-  WarpOptions createEmptyInstance() => create();
-  static $pb.PbList<WarpOptions> createRepeated() => $pb.PbList<WarpOptions>();
+  WarpOptions createEmptyInstance() => WarpOptions._();
   @$core.pragma('dart2js:noInline')
-  static WarpOptions getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WarpOptions>(create);
+  static WarpOptions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WarpOptions>(
+          WarpOptions.$_createMessage);
   static WarpOptions? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1181,7 +1263,7 @@ class WarpAccount extends $pb.GeneratedMessage {
     $core.String? accountId,
     $core.String? accessToken,
   }) {
-    final result = create();
+    final result = WarpAccount._();
     if (accountId != null) result.accountId = accountId;
     if (accessToken != null) result.accessToken = accessToken;
     return result;
@@ -1191,12 +1273,15 @@ class WarpAccount extends $pb.GeneratedMessage {
 
   factory WarpAccount.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory WarpAccount.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      WarpAccount()..mergeFromBuffer(data, registry);
+  factory WarpAccount.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WarpAccount()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WarpAccount',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WarpAccount',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: WarpAccount.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aOS(2, _omitFieldNames ? '' : 'accessToken')
     ..hasRequiredFields = false;
@@ -1205,18 +1290,22 @@ class WarpAccount extends $pb.GeneratedMessage {
   WarpAccount clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   WarpAccount copyWith(void Function(WarpAccount) updates) =>
-      super.copyWith((message) => updates(message as WarpAccount)) as WarpAccount;
+      super.copyWith((message) => updates(message as WarpAccount))
+          as WarpAccount;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WarpAccount() / WarpAccount.new instead')
   static WarpAccount create() => WarpAccount._();
+  static $pb.GeneratedMessage $_createMessage() => WarpAccount._();
   @$core.override
-  WarpAccount createEmptyInstance() => create();
-  static $pb.PbList<WarpAccount> createRepeated() => $pb.PbList<WarpAccount>();
+  WarpAccount createEmptyInstance() => WarpAccount._();
   @$core.pragma('dart2js:noInline')
-  static WarpAccount getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WarpAccount>(create);
+  static WarpAccount getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WarpAccount>(
+          WarpAccount.$_createMessage);
   static WarpAccount? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1248,7 +1337,7 @@ class WarpWireguardConfig extends $pb.GeneratedMessage {
     $core.String? peerPublicKey,
     $core.String? clientId,
   }) {
-    final result = create();
+    final result = WarpWireguardConfig._();
     if (privateKey != null) result.privateKey = privateKey;
     if (localAddressIpv4 != null) result.localAddressIpv4 = localAddressIpv4;
     if (localAddressIpv6 != null) result.localAddressIpv6 = localAddressIpv6;
@@ -1261,13 +1350,15 @@ class WarpWireguardConfig extends $pb.GeneratedMessage {
 
   factory WarpWireguardConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
+      WarpWireguardConfig()..mergeFromBuffer(data, registry);
   factory WarpWireguardConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+      WarpWireguardConfig()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WarpWireguardConfig',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WarpWireguardConfig',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: WarpWireguardConfig.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'privateKey')
     ..aOS(2, _omitFieldNames ? '' : 'localAddressIpv4')
     ..aOS(3, _omitFieldNames ? '' : 'localAddressIpv6')
@@ -1279,19 +1370,23 @@ class WarpWireguardConfig extends $pb.GeneratedMessage {
   WarpWireguardConfig clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   WarpWireguardConfig copyWith(void Function(WarpWireguardConfig) updates) =>
-      super.copyWith((message) => updates(message as WarpWireguardConfig)) as WarpWireguardConfig;
+      super.copyWith((message) => updates(message as WarpWireguardConfig))
+          as WarpWireguardConfig;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use WarpWireguardConfig() / WarpWireguardConfig.new instead')
   static WarpWireguardConfig create() => WarpWireguardConfig._();
+  static $pb.GeneratedMessage $_createMessage() => WarpWireguardConfig._();
   @$core.override
-  WarpWireguardConfig createEmptyInstance() => create();
-  static $pb.PbList<WarpWireguardConfig> createRepeated() => $pb.PbList<WarpWireguardConfig>();
+  WarpWireguardConfig createEmptyInstance() => WarpWireguardConfig._();
   @$core.pragma('dart2js:noInline')
-  static WarpWireguardConfig getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WarpWireguardConfig>(create);
+  static WarpWireguardConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WarpWireguardConfig>(
+          WarpWireguardConfig.$_createMessage);
   static WarpWireguardConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1352,7 +1447,7 @@ class Rule extends $pb.GeneratedMessage {
     $core.String? protocol,
     $core.String? outbound,
   }) {
-    final result = create();
+    final result = Rule._();
     if (ruleSetUrl != null) result.ruleSetUrl = ruleSetUrl;
     if (domains != null) result.domains = domains;
     if (ip != null) result.ip = ip;
@@ -1365,13 +1460,17 @@ class Rule extends $pb.GeneratedMessage {
 
   Rule._();
 
-  factory Rule.fromBuffer($core.List<$core.int> data, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromBuffer(data, registry);
-  factory Rule.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      create()..mergeFromJson(json, registry);
+  factory Rule.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Rule()..mergeFromBuffer(data, registry);
+  factory Rule.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Rule()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'Rule',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Rule',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hiddifyoptions'),
+      createEmptyInstance: Rule.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'ruleSetUrl')
     ..aOS(2, _omitFieldNames ? '' : 'domains')
     ..aOS(3, _omitFieldNames ? '' : 'ip')
@@ -1384,18 +1483,21 @@ class Rule extends $pb.GeneratedMessage {
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
   Rule clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Rule copyWith(void Function(Rule) updates) => super.copyWith((message) => updates(message as Rule)) as Rule;
+  Rule copyWith(void Function(Rule) updates) =>
+      super.copyWith((message) => updates(message as Rule)) as Rule;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Rule() / Rule.new instead')
   static Rule create() => Rule._();
+  static $pb.GeneratedMessage $_createMessage() => Rule._();
   @$core.override
-  Rule createEmptyInstance() => create();
-  static $pb.PbList<Rule> createRepeated() => $pb.PbList<Rule>();
+  Rule createEmptyInstance() => Rule._();
   @$core.pragma('dart2js:noInline')
-  static Rule getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<Rule>(create);
+  static Rule getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Rule>(Rule.$_createMessage);
   static Rule? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1462,5 +1564,7 @@ class Rule extends $pb.GeneratedMessage {
   void clearOutbound() => $_clearField(7);
 }
 
-const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');
-const $core.bool _omitMessageNames = $core.bool.fromEnvironment('protobuf.omit_message_names');
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

@@ -14,27 +14,28 @@ import android.os.HandlerThread
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
-import com.hiddify.core.libbox.AutoRedirectHandler
-import com.hiddify.core.libbox.AutoRedirectSession
-import com.hiddify.core.libbox.BridgeOptions
-import com.hiddify.core.libbox.BridgeSession
-import com.hiddify.core.libbox.ConnectionOwner
-import com.hiddify.core.libbox.ExchangeContext
-import com.hiddify.core.libbox.Func
-import com.hiddify.core.libbox.InterfaceUpdateListener
-import com.hiddify.core.libbox.Libbox
-import com.hiddify.core.libbox.LocalDNSTransport
-import com.hiddify.core.libbox.NeighborUpdateListener
-import com.hiddify.core.libbox.NetworkInterface as LibboxNetworkInterface
-import com.hiddify.core.libbox.NetworkInterfaceIterator
-import com.hiddify.core.libbox.Notification as CoreNotification
-import com.hiddify.core.libbox.PlatformInterface
-import com.hiddify.core.libbox.PlatformUser
-import com.hiddify.core.libbox.RoutePrefix
-import com.hiddify.core.libbox.ShellSession
-import com.hiddify.core.libbox.StringIterator
-import com.hiddify.core.libbox.TunOptions
-import com.hiddify.core.libbox.WIFIState
+import com.hiddify.core.AutoRedirectHandlerRef
+import com.hiddify.core.AutoRedirectSession
+import com.hiddify.core.BridgeOptions
+import com.hiddify.core.BridgeSession
+import com.hiddify.core.ConnectionOwner
+import com.hiddify.core.InterfaceTypeCellular
+import com.hiddify.core.InterfaceTypeEthernet
+import com.hiddify.core.InterfaceTypeOther
+import com.hiddify.core.InterfaceTypeWIFI
+import com.hiddify.core.InterfaceUpdateListenerRef
+import com.hiddify.core.LocalDNSExchangeResult
+import com.hiddify.core.LocalDNSLookupResult
+import com.hiddify.core.LocalDNSTransport
+import com.hiddify.core.NeighborUpdateListenerRef
+import com.hiddify.core.NetworkInterface as LibboxNetworkInterface
+import com.hiddify.core.Notification as CoreNotification
+import com.hiddify.core.PlatformInterface
+import com.hiddify.core.PlatformUser
+import com.hiddify.core.RoutePrefix
+import com.hiddify.core.ShellSession
+import com.hiddify.core.TunOptions
+import com.hiddify.core.WIFIState
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -50,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Android [PlatformInterface] for MA Proxy's in-process Hiddify core.
  *
- * The core is started once per engine session with `Mobile.setup(mode = 3 /* insecure */, ...,
+ * The core is started once per engine session with `setupWithPlatform(SetupOptions(mode = 3 /* insecure */, ...),
  * platformInterface = MaPlatform)`. It is a single process-global core; the platform interface
  * lets it open the TUN (`openTun`) and protect its own sockets (`autoDetectInterfaceControl`).
  * Both calls are delegated to the live [MaVpnService] instance (same process), which owns the
@@ -94,15 +95,15 @@ object MaPlatform : PlatformInterface {
 
     // ------------------------------------------------------------ interfaces / default network
 
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
         monitor.setListener(listener)
     }
 
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
         monitor.setListener(null)
     }
 
-    override fun getInterfaces(): NetworkInterfaceIterator {
+    override fun getInterfaces(): List<LibboxNetworkInterface> {
         val cm = connectivity
         val javaInterfaces = runCatching {
             JavaNetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList()
@@ -112,19 +113,14 @@ object MaPlatform : PlatformInterface {
         for (network in networks) {
             val link = runCatching { cm.getLinkProperties(network) }.getOrNull() ?: continue
             val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull() ?: continue
-            val iface = LibboxNetworkInterface()
-            iface.name = link.interfaceName ?: continue
-            val javaIface = javaInterfaces.find { it.name == iface.name } ?: continue
-            iface.dnsServer = StringArray(link.dnsServers.mapNotNull { it.hostAddress }.iterator())
-            iface.type = when {
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
-                else -> Libbox.InterfaceTypeOther
+            val name = link.interfaceName ?: continue
+            val javaIface = javaInterfaces.find { it.name == name } ?: continue
+            val type = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
+                else -> InterfaceTypeOther
             }
-            iface.index = javaIface.index
-            runCatching { iface.mtu = javaIface.mtu }
-            iface.addresses = StringArray(javaIface.interfaceAddresses.map { it.toPrefix() }.iterator())
             var flags = 0
             if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                 flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
@@ -132,11 +128,26 @@ object MaPlatform : PlatformInterface {
             if (javaIface.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
             if (javaIface.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
             if (javaIface.supportsMulticast()) flags = flags or OsConstants.IFF_MULTICAST
-            iface.flags = flags
-            iface.metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            result.add(iface)
+            val addresses = javaIface.interfaceAddresses.map { it.toPrefix() }
+            val dnsServers = link.dnsServers.mapNotNull { it.hostAddress }
+            val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            val mtu = runCatching { javaIface.mtu }.getOrDefault(1500)
+            result.add(
+                LibboxNetworkInterface(
+                    javaIface.index,
+                    mtu,
+                    name,
+                    addresses,
+                    flags,
+                    type,
+                    dnsServers,
+                    emptyList(),
+                    emptyList(),
+                    metered,
+                )
+            )
         }
-        return InterfaceArray(result.iterator())
+        return result
     }
 
     // ------------------------------------------------------------ process / uid lookup
@@ -155,21 +166,25 @@ object MaPlatform : PlatformInterface {
             InetSocketAddress(sourceAddress, sourcePort),
             InetSocketAddress(destinationAddress, destinationPort),
         )
-        val owner = ConnectionOwner()
-        owner.userId = uid
-        if (uid != android.os.Process.INVALID_UID) {
-            val packages = appContext.packageManager.getPackagesForUid(uid)
-            owner.userName = packages?.firstOrNull() ?: ""
-            owner.setAndroidPackageNames(StringArray(packages.orEmpty().iterator()))
+        val packages = if (uid != android.os.Process.INVALID_UID) {
+            appContext.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+        } else {
+            emptyList()
         }
-        return owner
+        return ConnectionOwner(
+            uid,
+            packages.firstOrNull() ?: "",
+            "",
+            emptyList(),
+            packages,
+        )
     }
 
     // ------------------------------------------------------------ DNS / certificates / misc
 
     override fun localDNSTransport(): LocalDNSTransport = MaLocalResolver
 
-    override fun systemCertificates(): StringIterator {
+    override fun systemCertificates(): List<String> {
         val certs = mutableListOf<String>()
         try {
             val ks = KeyStore.getInstance("AndroidCAStore")
@@ -183,34 +198,34 @@ object MaPlatform : PlatformInterface {
         } catch (e: Exception) {
             Log.w(TAG, "systemCertificates failed", e)
         }
-        return StringArray(certs.iterator())
+        return certs
     }
 
-    override fun readWIFIState(): WIFIState? = null
+    override fun readWIFIState(): WIFIState = WIFIState("", "")
     override fun includeAllNetworks(): Boolean = false
     override fun underNetworkExtension(): Boolean = false
     override fun underAppStore(): Boolean = false
     override fun clearDNSCache() {}
-    override fun registerMyInterface(name: String?) {}
-    override fun startNeighborMonitor(listener: NeighborUpdateListener?) {}
-    override fun closeNeighborMonitor(listener: NeighborUpdateListener?) {}
+    override fun registerMyInterface(name: String) {}
+    override fun startNeighborMonitor(listener: NeighborUpdateListenerRef?) {}
+    override fun closeNeighborMonitor(listener: NeighborUpdateListenerRef?) {}
     override fun usePlatformShell(): Boolean = false
     override fun checkPlatformShell() = error("platform shell not supported")
     override fun openShellSession(
-        user: PlatformUser?,
-        command: String?,
-        environ: StringIterator?,
-        term: String?,
+        user: PlatformUser,
+        command: String,
+        environ: List<String>,
+        term: String,
         rows: Int,
         cols: Int,
     ): ShellSession = error("platform shell not supported")
-    override fun lookupUser(username: String?): PlatformUser = error("platform shell not supported")
+    override fun lookupUser(username: String): PlatformUser = error("platform shell not supported")
     override fun lookupSFTPServer(): String = error("not supported")
     override fun readSystemSSHHostKey(): String = error("not supported")
     override fun usePlatformBridge(): Boolean = false
-    override fun createBridge(options: BridgeOptions?): BridgeSession = error("platform bridge not supported")
+    override fun createBridge(options: BridgeOptions): BridgeSession = error("platform bridge not supported")
     override fun usePlatformAutoRedirect(): Boolean = false
-    override fun createAutoRedirect(options: ByteArray?, handler: AutoRedirectHandler?): AutoRedirectSession =
+    override fun createAutoRedirect(options: ByteArray, handler: AutoRedirectHandlerRef?): AutoRedirectSession? =
         error("platform auto redirect not supported")
 
     override fun tailscaleHostname(): String =
@@ -220,13 +235,13 @@ object MaPlatform : PlatformInterface {
         )?.takeIf { it.isNotBlank() }
             ?: "${Build.MANUFACTURER} ${Build.MODEL}"
 
-    override fun sendNotification(notification: CoreNotification?) {}
-    override fun cancelNotification(identifier: String?, typeID: Int) {}
+    override fun sendNotification(notification: CoreNotification) {}
+    override fun cancelNotification(identifier: String, typeID: Int) {}
 
     // ------------------------------------------------------------ helpers
 
     private fun RoutePrefix.toIpPrefix(): IpPrefix =
-        IpPrefix(InetAddress.getByName(address()), prefix())
+        IpPrefix(InetAddress.getByName(address), prefix)
 
     private fun InterfaceAddress.toPrefix(): String = if (address is Inet6Address) {
         "${Inet6Address.getByAddress(address.address).hostAddress}/$networkPrefixLength"
@@ -234,18 +249,6 @@ object MaPlatform : PlatformInterface {
         "${address.hostAddress}/$networkPrefixLength"
     }
 
-    class InterfaceArray(
-        private val iterator: Iterator<LibboxNetworkInterface>,
-    ) : NetworkInterfaceIterator {
-        override fun hasNext(): Boolean = iterator.hasNext()
-        override fun next(): LibboxNetworkInterface = iterator.next()
-    }
-
-    class StringArray(private val iterator: Iterator<String>) : StringIterator {
-        override fun len(): Int = 0
-        override fun hasNext(): Boolean = iterator.hasNext()
-        override fun next(): String = iterator.next()
-    }
 }
 
 /**
@@ -257,7 +260,7 @@ class MaNetworkMonitor {
         get() = MaPlatform.appContext.getSystemService(ConnectivityManager::class.java)
 
     @Volatile
-    private var listener: InterfaceUpdateListener? = null
+    private var listener: InterfaceUpdateListenerRef? = null
 
     @Volatile
     private var registered = false
@@ -281,7 +284,7 @@ class MaNetworkMonitor {
     }
 
     @Synchronized
-    fun setListener(l: InterfaceUpdateListener?) {
+    fun setListener(l: InterfaceUpdateListenerRef?) {
         listener = l
         if (l == null) {
             unregister()
@@ -339,48 +342,28 @@ object MaLocalResolver : LocalDNSTransport {
 
     override fun raw(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-    override fun exchange(ctx: ExchangeContext, message: ByteArray) {
+    override suspend fun exchange(message: ByteArray): LocalDNSExchangeResult {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            runCatching { ctx.errorCode(RCODE_SERVFAIL) }
-            return
+            return LocalDNSExchangeResult(ByteArray(0), RCODE_SERVFAIL, 0)
         }
         val network = runCatching { connectivity.activeNetwork }.getOrNull()
-        if (network == null) {
-            runCatching { ctx.errorCode(RCODE_SERVFAIL) }
-            return
-        }
+            ?: return LocalDNSExchangeResult(ByteArray(0), RCODE_SERVFAIL, 0)
         val latch = CountDownLatch(1)
         val signal = CancellationSignal()
         val done = AtomicBoolean(false)
-        try {
-            ctx.onCancel(Func {
-                runCatching { signal.cancel() }
-                if (done.compareAndSet(false, true)) latch.countDown()
-            })
-        } catch (_: Throwable) {
-        }
+        var result = LocalDNSExchangeResult(ByteArray(0), RCODE_SERVFAIL, 0)
         val callback = object : DnsResolver.Callback<ByteArray> {
             override fun onAnswer(answer: ByteArray, rcode: Int) {
                 if (!done.compareAndSet(false, true)) return
-                try {
-                    if (rcode == 0) ctx.rawSuccess(answer) else ctx.errorCode(rcode)
-                } catch (e: Throwable) {
-                    Log.w(TAG, "rawSuccess/errorCode failed", e)
-                } finally {
-                    latch.countDown()
-                }
+                result = LocalDNSExchangeResult(answer, rcode, 0)
+                latch.countDown()
             }
 
             override fun onError(error: DnsResolver.DnsException) {
                 if (!done.compareAndSet(false, true)) return
-                try {
-                    val cause = error.cause
-                    if (cause is ErrnoException) ctx.errnoCode(cause.errno) else ctx.errorCode(RCODE_SERVFAIL)
-                } catch (e: Throwable) {
-                    Log.w(TAG, "errnoCode failed", e)
-                } finally {
-                    latch.countDown()
-                }
+                val errno = (error.cause as? ErrnoException)?.errno ?: 0
+                result = LocalDNSExchangeResult(ByteArray(0), RCODE_SERVFAIL, errno)
+                latch.countDown()
             }
         }
         try {
@@ -396,30 +379,26 @@ object MaLocalResolver : LocalDNSTransport {
                 runCatching { signal.cancel() }
             }
         } catch (e: Throwable) {
-            if (done.compareAndSet(false, true)) {
-                runCatching { ctx.errorCode(RCODE_SERVFAIL) }
-            }
+            Log.w(TAG, "DnsResolver.rawQuery failed", e)
         }
+        return result
     }
 
     @Suppress("DEPRECATION")
-    override fun lookup(ctx: ExchangeContext, network: String, domain: String) {
+    override suspend fun lookup(network: String, domain: String): LocalDNSLookupResult {
         val active = runCatching { connectivity.activeNetwork }.getOrNull()
-        if (active == null) {
-            runCatching { ctx.errorCode(RCODE_SERVFAIL) }
-            return
-        }
-        try {
+            ?: return LocalDNSLookupResult(emptyList(), RCODE_SERVFAIL, 0)
+        return try {
             val addresses = active.getAllByName(domain)
             if (addresses.isEmpty()) {
-                ctx.errorCode(RCODE_NXDOMAIN)
+                LocalDNSLookupResult(emptyList(), RCODE_NXDOMAIN, 0)
             } else {
-                ctx.success(addresses.joinToString("\n") { it.hostAddress ?: "" })
+                LocalDNSLookupResult(addresses.mapNotNull { it.hostAddress }, 0, 0)
             }
         } catch (e: UnknownHostException) {
-            runCatching { ctx.errorCode(RCODE_NXDOMAIN) }
+            LocalDNSLookupResult(emptyList(), RCODE_NXDOMAIN, 0)
         } catch (e: Throwable) {
-            runCatching { ctx.errorCode(RCODE_SERVFAIL) }
+            LocalDNSLookupResult(emptyList(), RCODE_SERVFAIL, 0)
         }
     }
 }

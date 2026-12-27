@@ -18,16 +18,16 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.hiddify.core.libbox.Libbox
-import com.hiddify.core.libbox.RoutePrefix
-import com.hiddify.core.libbox.TunOptions
+import com.hiddify.core.DNSModeDisabled
+import com.hiddify.core.RoutePrefix
+import com.hiddify.core.TunOptions
 import java.net.InetAddress
 
 /**
  * MA Proxy's foreground VPN service.
  *
  * With the single in-process core design, the Hiddify core itself runs in the app process
- * (`MaProxyPlugin` -> `Mobile.setup(mode=3)`); this service only:
+ * (`MaProxyPlugin` -> `setupWithPlatform(mode=3)`); this service only:
  *  - owns the `VpnService` consent and the TUN file descriptor via `openTun()`, which the core
  *    reaches through [MaPlatform];
  *  - keeps the process alive in the background with a foreground notification (specialUse FGS
@@ -177,55 +177,42 @@ class MaVpnService : VpnService() {
             builder.setMetered(false)
         }
 
-        val inet4Address = options.inet4Address
-        while (inet4Address.hasNext()) {
-            val address = inet4Address.next()
-            builder.addAddress(address.address(), address.prefix())
+        for (address in options.inet4Address) {
+            builder.addAddress(address.address, address.prefix)
         }
-        val inet6Address = options.inet6Address
-        while (inet6Address.hasNext()) {
-            val address = inet6Address.next()
-            builder.addAddress(address.address(), address.prefix())
+        for (address in options.inet6Address) {
+            builder.addAddress(address.address, address.prefix)
         }
 
         if (options.autoRoute) {
-            if (options.dnsMode.value != Libbox.DNSModeDisabled) {
-                val dns = options.dnsServerAddress
-                while (dns.hasNext()) builder.addDnsServer(dns.next())
+            if (options.dnsMode != DNSModeDisabled) {
+                for (dns in options.dnsServerAddress) builder.addDnsServer(dns)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val inet4RouteAddress = options.inet4RouteAddress
-                if (inet4RouteAddress.hasNext()) {
-                    while (inet4RouteAddress.hasNext()) builder.addRoute(inet4RouteAddress.next().toIpPrefix())
+                if (options.inet4RouteAddress.isNotEmpty()) {
+                    for (route in options.inet4RouteAddress) builder.addRoute(route.toIpPrefix())
                 } else {
                     builder.addRoute("0.0.0.0", 0)
                 }
-                val inet6RouteAddress = options.inet6RouteAddress
-                if (inet6RouteAddress.hasNext()) {
-                    while (inet6RouteAddress.hasNext()) builder.addRoute(inet6RouteAddress.next().toIpPrefix())
+                if (options.inet6RouteAddress.isNotEmpty()) {
+                    for (route in options.inet6RouteAddress) builder.addRoute(route.toIpPrefix())
                 } else {
                     builder.addRoute("::", 0)
                 }
-                val inet4Exclude = options.inet4RouteExcludeAddress
-                while (inet4Exclude.hasNext()) builder.excludeRoute(inet4Exclude.next().toIpPrefix())
-                val inet6Exclude = options.inet6RouteExcludeAddress
-                while (inet6Exclude.hasNext()) builder.excludeRoute(inet6Exclude.next().toIpPrefix())
+                for (route in options.inet4RouteExcludeAddress) builder.excludeRoute(route.toIpPrefix())
+                for (route in options.inet6RouteExcludeAddress) builder.excludeRoute(route.toIpPrefix())
             } else {
-                val inet4RouteRange = options.inet4RouteRange
-                while (inet4RouteRange.hasNext()) {
-                    val p = inet4RouteRange.next()
-                    builder.addRoute(p.address(), p.prefix())
+                for (route in options.inet4RouteRange) {
+                    builder.addRoute(route.address, route.prefix)
                 }
-                val inet6RouteRange = options.inet6RouteRange
-                while (inet6RouteRange.hasNext()) {
-                    val p = inet6RouteRange.next()
-                    builder.addRoute(p.address(), p.prefix())
+                for (route in options.inet6RouteRange) {
+                    builder.addRoute(route.address, route.prefix)
                 }
             }
             applyPerAppRouting(builder, options)
         }
 
-        if (options.isHTTPProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (options.httpProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setHttpProxy(
                 ProxyInfo.buildDirectProxy(options.httpProxyServer, options.httpProxyServerPort)
             )
@@ -274,10 +261,10 @@ class MaVpnService : VpnService() {
         }
         val coreInclude = options.includePackage
         val coreExclude = options.excludePackage
-        if (coreInclude.hasNext()) {
-            while (coreInclude.hasNext()) addAllowedPackage(builder, coreInclude.next())
+        if (coreInclude.isNotEmpty()) {
+            for (packageName in coreInclude) addAllowedPackage(builder, packageName)
         } else {
-            while (coreExclude.hasNext()) addDisallowedPackage(builder, coreExclude.next())
+            for (packageName in coreExclude) addDisallowedPackage(builder, packageName)
             addDisallowedPackage(builder, packageName)
         }
     }
@@ -300,7 +287,7 @@ class MaVpnService : VpnService() {
     }
 
     private fun RoutePrefix.toIpPrefix(): IpPrefix =
-        IpPrefix(InetAddress.getByName(address()), prefix())
+        IpPrefix(InetAddress.getByName(address), prefix)
 
     // ------------------------------------------------------------------ notifications / lifecycle
 

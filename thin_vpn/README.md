@@ -1,24 +1,24 @@
 # MA Proxy
 
 A small Windows and Android VPN client built as a thin Flutter UI over
-[Hiddify-core](https://github.com/hiddify/hiddify-core) 6.1.0.
-Version **1.4.2** (Windows and Android). The Android build lives in `android/`
+[Hiddify-core](https://github.com/hiddify/hiddify-core) 6.2.1.
+Version **1.5.0** (Windows and Android). The Android build lives in `android/`
 and `lib/android/`; see the Android section below.
 
 ## Release artifacts
 
 Prebuilt files are in `dist/`:
 
-- `MA-Proxy-portable-win64.zip` — portable Windows build 1.4.2 (unpack anywhere;
+- `MA-Proxy-portable-win64.zip` — portable Windows build 1.5.0 (unpack anywhere;
   data stays in `portable_data` next to `MAProxy.exe`).
-- `RELEASE-1.4.2.md` — SHA-256 hashes, installation notes and Windows changes.
-- `MA-Proxy-android-1.4.2-arm64.apk` — **recommended** for 64-bit ARM phones
+- `RELEASE-1.5.0.md` — SHA-256 hashes, installation notes and Windows changes.
+- `MA-Proxy-android-1.5.0-arm64.apk` — **recommended** for 64-bit ARM phones
   (Realme GT Master Edition, Xiaomi/Redmi/Poco, Samsung Galaxy; Android 7.0+):
   native libraries are
   stored uncompressed in the APK, so nothing is extracted during install.
-- `MA-Proxy-android-1.4.2-universal.apk` — one APK for 64-bit and 32-bit ARM
+- `MA-Proxy-android-1.5.0-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
-- `RELEASE-ANDROID-1.4.2.md` — Android changes, install guide and hashes.
+- `RELEASE-ANDROID-1.5.0.md` — Android changes, install guide and hashes.
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 
 The earlier 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
@@ -35,20 +35,26 @@ need a run on the phone (see the release notes).
   elevated at logon without a UAC prompt.
 - Quality auto-selection: MA Proxy selects a concrete node instead of relying on
   Hiddify's provisional `lowest` group pick (which keeps the first responder for
-  30 seconds). With quality mode on, each measured node gets the equal-weight
-  average of two normalized values: download speed / best speed and best RTT /
-  node RTT. A slightly faster node with twice the ping therefore loses to the
-  balanced node. Until speed data exists it falls back to the lowest latency.
-  Later updates use 15% quality-score / 10 ms-or-10% latency hysteresis.
-  After a successful manual or automatic subscription check the app re-runs URL
-  and speed tests; for 45 seconds it may switch on a strict score improvement
-  without the 15% margin, and leaves the current node alone when it is already
-  best. On cellular with the mobile profile, UDP-only protocols
+  30 seconds). Quality ranking is always on: each reachable node gets the
+  equal-weight average of two normalized values, download speed / best speed
+  and lowest ping / node ping. A slightly faster node with twice the ping
+  therefore loses to the balanced node. Until a node has its own speed result
+  it uses a neutral 0.5 speed prior, so a single measured first node (often
+  Mieru) cannot win by default against lower-ping unmeasured nodes. Until speed
+  data exists the app falls back to the lowest latency. The speed round waits
+  for URL-test delays of all selectable nodes (up to 30 s), then tests up to
+  twelve nodes plus the current one. Later updates use 15% quality-score /
+  10 ms-or-10% latency hysteresis. After a successful manual or automatic
+  subscription check the app re-runs URL and speed tests; for 90 seconds it may
+  switch on a strict score improvement without the 15% margin, and leaves the
+  current node alone when it is already best. Choosing a server manually turns
+  auto-select off and persists both the flag and the chosen node across
+  restarts. On cellular with the mobile profile, UDP-only protocols
   (Hysteria/Hysteria2/TUIC/WireGuard/Juicity/ShadowQUIC) are eligible only after
   a fresh download-speed measurement. Manual server selection and protocol
   filter chips remain available; Auto-select ("Auto (best)") can be switched off.
-- Resilience controls (Settings → Resilience): quality auto-select toggle,
-  Android mobile profile (URL tests every 60 s, 5-minute speed rounds, immediate
+- Resilience controls (Settings → Resilience): Android mobile profile
+  (URL tests every 60 s, 5-minute speed rounds, immediate
   re-test on network handover, 15-minute speed rounds otherwise), configurable
   Russian URL check (default `https://ya.ru/robots.txt`), experimental TLS
   fragmentation + mixed-case SNI, and a compact Diagnostics dialog with current
@@ -130,7 +136,7 @@ From the workspace root, `.\scripts\build-windows.ps1` builds the release and pa
 The Hiddify-core engine binaries are in `core/win64` and are copied next to
 the executable by the build.
 
-`MAProxyCore.exe` is the unmodified Hiddify-core 6.1.0 engine binary with only
+`MAProxyCore.exe` is the unmodified Hiddify-core 6.2.1 engine binary with only
 its Windows version resources and icon replaced (so Task Manager shows
 "MA Proxy Core Engine" with the MA Proxy icon instead of the Hiddify branding).
 
@@ -177,7 +183,7 @@ flutter build apk --release --target-platform android-arm64,android-arm
 With `MA_ABI=arm64`, AGP also keeps only the arm64 Hiddify-core library (the AAR
 ships arm64-v8a, armeabi-v7a, x86 and x86_64; `MA_ABI` selects/excludes them).
 Gradle output: `build/app/outputs/flutter-apk/app-release.apk` (not split-per-abi,
-so the versionCode is a normal `2000 + build number`, here 2013 for 1.4.2).
+so the versionCode is a normal `2000 + build number`, here 2014 for 1.5.0).
 
 AGP 9 writes v2/v3 signatures only. The release script `..\scripts\build-android.ps1`
 then re-signs each APK with `apksigner` using the same `key.properties` keystore to add
@@ -188,7 +194,7 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
 .\scripts\build-android.ps1
 ```
 
-- `android/app/libs/hiddify-core.aar` — unmodified Hiddify-core 6.1.0 Android library
+- `android/app/libs/hiddify-core.aar` — unmodified Hiddify-core 6.2.1 Android library
   (see `THIRD_PARTY_NOTICES.md`); arm64/armv7 are packaged, x86/x86_64 are excluded.
 - Release signing: `android/key.properties` → `android/app/maproxy-release.jks`
   (`maproxy`; local secrets in `key.properties`, ignored by Git). The signing certificate is
@@ -196,8 +202,8 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
   keystore without an update migration plan; for a new store channel use Play App Signing.
 - APKs are signed with JAR (v1) + v2 + v3. Modern Android only needs v2+, but OEM
   installers/security scanners (ColorOS/realme UI) are happiest with all three.
-- `versionCode = 2000 + build number` (2013 for 1.4.2) so it upgrades over 1.4.1
-  (2012), 1.4.0 (2011), 1.3.2 (2010), 1.3.1 (2009), 1.3.0 (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
+- `versionCode = 2000 + build number` (2014 for 1.5.0) so it upgrades over 1.4.2
+  (2013), 1.4.1 (2012), 1.4.0 (2011), 1.3.2 (2010), 1.3.1 (2009), 1.3.0 (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
   (2004), 1.1.1 (2003) and the old
   split-per-abi 1.1.0 packages (2002 arm64 / 1002 armv7).
 - Android rendering uses Skia (`io.flutter.embedding.android.EnableImpeller=false`):

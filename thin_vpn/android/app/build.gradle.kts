@@ -118,7 +118,7 @@ flutter {
 }
 
 dependencies {
-    // Hiddify-core 6.1.0 Android library (gomobile bind of libbox + platform/mobile), from
-    // https://github.com/hiddify/hiddify-core/releases/download/v6.1.0/hiddify-lib-android.tar.gz
+    // Hiddify-core 6.2.1 Android library (Kotlin/gomobile bindings, com.hiddify.core), from
+    // https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-lib-android.tar.gz
     implementation(files("libs/hiddify-core.aar"))
 }

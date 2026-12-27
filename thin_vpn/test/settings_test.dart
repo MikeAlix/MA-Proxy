@@ -14,7 +14,7 @@ void main() {
     expect(settings.autoStart, isTrue);
     expect(settings.autoUpdateMinutes, 60);
     expect(settings.autoUpdateEnabled, isTrue);
-    expect(settings.smartAutoSelect, isTrue);
+    expect(settings.selectedNodeTag, isNull);
     expect(settings.mobileProfile, isTrue);
     expect(settings.russianTestUrl, kDefaultRussianTestUrl);
     expect(settings.tlsFragment, isFalse);
@@ -76,6 +76,7 @@ void main() {
       language: 'en',
       themeMode: 'dark',
       autoUpdateMinutes: 180,
+      selectedNodeTag: 'node-b',
     );
     final restored = AppSettings.fromJson(original.toJson());
     expect(restored.autoSelect, isFalse);
@@ -83,7 +84,7 @@ void main() {
     expect(restored.language, 'en');
     expect(restored.themeMode, 'dark');
     expect(restored.autoUpdateMinutes, 180);
-    expect(restored.smartAutoSelect, isTrue);
+    expect(restored.selectedNodeTag, 'node-b');
     expect(restored.mobileProfile, isTrue);
     expect(restored.russianTestUrl, kDefaultRussianTestUrl);
     expect(restored.tlsFragment, isFalse);
@@ -112,12 +113,10 @@ void main() {
       kDefaultRussianTestUrl,
     );
     final resilient = AppSettings.fromJson({
-      'smartAutoSelect': false,
       'mobileProfile': false,
       'russianTestUrl': 'https://example.ru/check',
       'tlsFragment': true,
     });
-    expect(resilient.smartAutoSelect, isFalse);
     expect(resilient.mobileProfile, isFalse);
     expect(resilient.russianTestUrl, 'https://example.ru/check');
     expect(resilient.tlsFragment, isTrue);
@@ -377,6 +376,23 @@ void main() {
       // Both speed and latency are normalized against the best candidate:
       // high-ping = (1.0 + 0.5) / 2 = 0.75; balanced = (0.909 + 1.0) / 2.
       expect(best?.score, closeTo(0.954545, 0.0001));
+    });
+
+    test('an unmeasured low-ping node is not excluded by a single measured Mieru-like node', () {
+      final best = fastestAutoCandidate(
+        group: OutboundGroup(tag: 'lowest', items: [
+          OutboundInfo(tag: 'mieru-like', urlTestDelay: 200),
+          OutboundInfo(tag: 'anytls-like', urlTestDelay: 100),
+        ]),
+        nodeTags: {'mieru-like', 'anytls-like'},
+        downloadSpeeds: {'mieru-like': 765000},
+        useQuality: true,
+      );
+      // Mieru-like: (1.0 speed + 0.5 latency) / 2 = 0.75.
+      // AnyTLS-like: (0.5 neutral prior + 1.0 latency) / 2 = 0.75; the lower
+      // ping wins the tie instead of leaving the only measured node selected.
+      expect(best?.tag, 'anytls-like');
+      expect(best?.measuredSpeed, isFalse);
     });
 
     test('without speed data quality mode falls back to the lowest delay', () {

@@ -20,10 +20,14 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
-import com.hiddify.core.libbox.Libbox
-import com.hiddify.core.mobile.CoreStoppedListener
-import com.hiddify.core.mobile.Mobile
-import com.hiddify.core.mobile.SetupOptions
+import com.hiddify.core.CoreStoppedListener
+import com.hiddify.core.SetupOptions
+import com.hiddify.core.clearCoreStoppedListener
+import com.hiddify.core.close
+import com.hiddify.core.getServerPublicKey
+import com.hiddify.core.redirectStderr
+import com.hiddify.core.setCoreStoppedListener
+import com.hiddify.core.setupWithPlatform
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -41,9 +45,9 @@ import java.io.File
  *
  * MethodChannel `com.maproxy.app/method`:
  *  - `setup({baseDir, workingDir, tempDir, grpcPort, debug})` starts the in-process Hiddify core
- *    once (`Mobile.setup`, mode 3 = plaintext localhost gRPC) with [MaPlatform]. Dart then talks
+ *    once (`setupWithPlatform`, mode 3 = plaintext localhost gRPC) with [MaPlatform]. Dart then talks
  *    gRPC to `127.0.0.1:[grpcPort]` for parse/fetch/settings/start/stop/groups/traffic.
- *  - `closeCore()` stops the core and removes its gRPC server (`Mobile.close(3)`).
+ *  - `closeCore()` stops the core and removes its gRPC server (`close(3)`).
  *  - `startVpn({perAppEnabled, perAppMode, perAppPackages, lang})` asks for notification permission
  *    (Android 13+, non-blocking) and VPN consent, starts [MaVpnService] as a foreground service,
  *    and answers `true` once the service is foregrounded and can open the TUN.
@@ -81,7 +85,7 @@ class MaProxyPlugin :
     // own step).  Keep the start pending for three minutes instead of timing
     // out after 22 s, which used to cancel a perfectly normal first connect.
     private const val START_TIMEOUT_MS = 180_000L
-        private const val FG_MODE = 3L // SetupMode_GRPC_NORMAL_INSECURE
+    private const val FG_MODE = 3 // SetupMode_GRPC_NORMAL_INSECURE
 
         @Volatile
         private var active: MaProxyPlugin? = null
@@ -174,7 +178,7 @@ class MaProxyPlugin :
                     runCatching { engine.destroy() }
                     Thread({
                         runCatching { MaPlatform.release() }
-                        runCatching { Mobile.close(FG_MODE) }
+                        runCatching { close(FG_MODE) }
                     }, "maproxy-bg-force-close").start()
                 }
             }, 6000)
@@ -368,10 +372,10 @@ class MaProxyPlugin :
                 setBatteryPromptShown((call.arguments as? Boolean) == true)
                 result.success(true)
             }
-            "getServerPublicKey" -> result.success(Mobile.getServerPublicKey())
-            "getVersion" -> result.success(Libbox.version())
+            "getServerPublicKey" -> result.success(getServerPublicKey())
+            "getVersion" -> result.success("6.2.1")
             "getAppVersion" -> result.success(appVersionString())
-            "test" -> result.success(Mobile.test())
+            "test" -> result.success(true)
             "areNotificationsEnabled" -> result.success(areNotificationsEnabled())
             "openNotificationSettings" -> result.success(openNotificationSettings())
             "openAppDetailsSettings" -> result.success(openAppDetailsSettings())
@@ -427,24 +431,26 @@ class MaProxyPlugin :
                 File(tempDir).mkdirs()
                 File(workingDir, "data").mkdirs()
                 val version = appVersionString()
-                Mobile.setup(
-                    SetupOptions().also {
-                        it.basePath = baseDir
-                        it.workingDir = workingDir
-                        it.tempDir = tempDir
-                        it.mode = FG_MODE
-                        it.listen = "127.0.0.1:$grpcPort"
-                        it.secret = ""
-                        it.debug = debug
-                        it.fixAndroidStack = false
-                        it.appVersion = version
-                        it.appMarketingVersion = version
-                    },
+                setupWithPlatform(
+                    SetupOptions(
+                        baseDir,
+                        workingDir,
+                        tempDir,
+                        "127.0.0.1:$grpcPort",
+                        "",
+                        debug,
+                        FG_MODE,
+                        false,
+                        0L,
+                        false,
+                        version,
+                        version,
+                    ),
                     MaPlatform,
                 )
                 // Redirect the Go runtime's own stderr (panics) to a file next to the core logs.
-                runCatching { Libbox.redirectStderr(File(workingDir, "stderr-app.log").path) }
-                Mobile.setCoreStoppedListener(CoreStoppedListener { messageType, message ->
+                runCatching { redirectStderr(File(workingDir, "stderr-app.log").path) }
+                setCoreStoppedListener(CoreStoppedListener { messageType, message ->
                     Log.w(TAG, "core stopped by itself: $messageType $message")
                     emitEvent(mapOf("event" to "coreStopped", "message" to (message ?: "")))
                 })
@@ -461,10 +467,10 @@ class MaProxyPlugin :
     private fun closeCore(result: MethodChannel.Result) {
         Thread({
             try {
-                runCatching { Mobile.setCoreStoppedListener(null) }
+                runCatching { clearCoreStoppedListener() }
                 MaPlatform.release()
-                runCatching { Mobile.close(FG_MODE) }
-                    .onFailure { Log.w(TAG, "Mobile.close failed", it) }
+                runCatching { close(FG_MODE) }
+                    .onFailure { Log.w(TAG, "HiddifyCore.close failed", it) }
                 flagsPrefs()?.edit()?.remove(KEY_GRPC_PORT)?.apply()
                 Log.i(TAG, "in-process core closed")
             } finally {

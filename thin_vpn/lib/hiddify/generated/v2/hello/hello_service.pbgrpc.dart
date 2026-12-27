@@ -8,7 +8,7 @@
 // ignore_for_file: constant_identifier_names
 // ignore_for_file: curly_braces_in_flow_control_structures
 // ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
 import 'dart:async' as $async;
 import 'dart:core' as $core;
@@ -48,10 +48,16 @@ class HelloClient extends $grpc.Client {
 
   // method descriptors
 
-  static final _$sayHello = $grpc.ClientMethod<$0.HelloRequest, $0.HelloResponse>(
-      '/hello.Hello/SayHello', ($0.HelloRequest value) => value.writeToBuffer(), $0.HelloResponse.fromBuffer);
-  static final _$sayHelloStream = $grpc.ClientMethod<$0.HelloRequest, $0.HelloResponse>(
-      '/hello.Hello/SayHelloStream', ($0.HelloRequest value) => value.writeToBuffer(), $0.HelloResponse.fromBuffer);
+  static final _$sayHello =
+      $grpc.ClientMethod<$0.HelloRequest, $0.HelloResponse>(
+          '/hello.Hello/SayHello',
+          ($0.HelloRequest value) => value.writeToBuffer(),
+          $0.HelloResponse.fromBuffer);
+  static final _$sayHelloStream =
+      $grpc.ClientMethod<$0.HelloRequest, $0.HelloResponse>(
+          '/hello.Hello/SayHelloStream',
+          ($0.HelloRequest value) => value.writeToBuffer(),
+          $0.HelloResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('hello.Hello')
@@ -75,11 +81,14 @@ abstract class HelloServiceBase extends $grpc.Service {
         ($0.HelloResponse value) => value.writeToBuffer()));
   }
 
-  $async.Future<$0.HelloResponse> sayHello_Pre($grpc.ServiceCall $call, $async.Future<$0.HelloRequest> $request) async {
+  $async.Future<$0.HelloResponse> sayHello_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.HelloRequest> $request) async {
     return sayHello($call, await $request);
   }
 
-  $async.Future<$0.HelloResponse> sayHello($grpc.ServiceCall call, $0.HelloRequest request);
+  $async.Future<$0.HelloResponse> sayHello(
+      $grpc.ServiceCall call, $0.HelloRequest request);
 
-  $async.Stream<$0.HelloResponse> sayHelloStream($grpc.ServiceCall call, $async.Stream<$0.HelloRequest> request);
+  $async.Stream<$0.HelloResponse> sayHelloStream(
+      $grpc.ServiceCall call, $async.Stream<$0.HelloRequest> request);
 }

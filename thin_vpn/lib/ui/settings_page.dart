@@ -1803,18 +1803,7 @@ class _ResilienceCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          _ResilienceSwitchRow(
-            icon: Icons.speed_rounded,
-            title: l.settingsSmartAuto,
-            subtitle: l.settingsSmartAutoSubtitle,
-            value: settings.smartAutoSelect,
-            onChanged: (value) => runUiAction(
-              context,
-              () => controller.setSmartAutoSelect(value),
-            ),
-          ),
           if (android) ...[
-            divider,
             _ResilienceSwitchRow(
               icon: Icons.signal_cellular_alt_rounded,
               title: l.settingsMobileProfile,
@@ -2158,9 +2147,7 @@ class _DiagnosticsDialog extends StatelessWidget {
                             _row(
                               context,
                               l.diagnosticsMode,
-                              settings.smartAutoSelect
-                                  ? l.diagnosticsQualityOn
-                                  : l.diagnosticsQualityOff,
+                              l.diagnosticsQualityOn,
                             ),
                             if (Platform.isAndroid)
                               _row(
