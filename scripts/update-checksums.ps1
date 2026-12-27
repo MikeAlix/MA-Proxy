@@ -15,6 +15,10 @@ $assets = @(
     "MA-Proxy-android-$Version-arm64.apk",
     "MA-Proxy-android-$Version-universal.apk"
 )
+$legacyAsset = "MA-Proxy-android-$Version-arm64-legacy.apk"
+if (Test-Path -LiteralPath (Join-Path $dist $legacyAsset)) {
+    $assets += $legacyAsset
+}
 
 $lines = @()
 foreach ($name in $assets) {

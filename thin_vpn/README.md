@@ -18,6 +18,9 @@ Prebuilt files are in `dist/`:
   stored uncompressed in the APK, so nothing is extracted during install.
 - `MA-Proxy-android-1.5.0-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
+- `MA-Proxy-android-1.5.0-arm64-legacy.apk` — optional compact arm64 build with
+  compressed native libraries, extracted at install time; a fallback for OEM
+  installers that reject the large uncompressed variant.
 - `RELEASE-ANDROID-1.5.0.md` — Android changes, install guide and hashes.
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 

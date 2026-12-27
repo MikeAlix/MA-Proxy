@@ -25,7 +25,9 @@ $assets = @(
     (Join-Path $dist "MA-Proxy-android-$Version-universal.apk"),
     (Join-Path $dist 'SHA256SUMS.txt'),
     (Join-Path $dist 'install-android.bat')
-)
+    )
+    $legacyAsset = Join-Path $dist "MA-Proxy-android-$Version-arm64-legacy.apk"
+    if (Test-Path -LiteralPath $legacyAsset) { $assets = @($legacyAsset) + $assets }
 foreach ($asset in $assets) {
     if (-not (Test-Path -LiteralPath $asset)) { throw "Missing release asset: $asset" }
 }
