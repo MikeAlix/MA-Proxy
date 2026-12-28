@@ -49,8 +49,8 @@ String buildHiddifySettingsJson(AppSettings app) {
     'use-system-tls-engine': true,
     'certificate-store': 'chrome',
     'block-ads': false,
-    'use-xray-core-when-possible': false,
-    'chain-status': 'off',
+    'use-xray-core-when-possible': app.xrayCoreWhenPossible,
+    'chain-status': app.effectiveChainStatus,
     'keep-top': 0,
     'resolve-destination': false,
     'block-quic': true,
@@ -91,13 +91,35 @@ String buildHiddifySettingsJson(AppSettings app) {
     'find-process': !android && perApp,
   };
 
-  if (app.tlsFragment) {
-    settings['tls-tricks'] = {
-      'enable-fragment': true,
-      'fragment-size': '10-100',
-      'fragment-sleep': '50-200',
-      'mixed-sni-case': true,
+  final chain = app.effectiveChainStatus;
+  if (chain != 'off') {
+    settings[chain == 'extra_security' ? 'extra-security' : 'unblocker'] = {
+      'mode': app.warpMode,
     };
+  }
+
+  final tricks = <String, dynamic>{};
+  if (app.tlsFragment) {
+    tricks['enable-fragment'] = true;
+    tricks['fragment-size'] = app.tlsFragmentSize;
+    tricks['fragment-sleep'] = app.tlsFragmentSleep;
+  }
+  if (app.tlsFragment || app.tlsPadding || app.tlsSpoofEnabled) {
+    tricks['mixed-sni-case'] = app.tlsMixedSniCase;
+  }
+  if (app.tlsPadding) {
+    tricks['enable-padding'] = true;
+    tricks['padding-size'] = app.tlsPaddingSize;
+  }
+  if (app.tlsSpoofEnabled && app.tlsSpoofSni.trim().isNotEmpty) {
+    tricks['spoof-sni'] = app.tlsSpoofSni.trim();
+    tricks['spoof-method'] = app.tlsSpoofMethod;
+    if (app.tlsSpoofMethod == 'fake-ttl') {
+      tricks['spoof-ttl'] = app.tlsSpoofTtl;
+    }
+  }
+  if (tricks.isNotEmpty) {
+    settings['tls-tricks'] = tricks;
   }
 
   if (!android && perApp) {

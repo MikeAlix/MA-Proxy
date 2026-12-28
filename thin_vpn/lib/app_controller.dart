@@ -384,6 +384,31 @@ class AppController extends ChangeNotifier {
     for (final node in nodes)
       if (udpOnlyProtocols.contains(node.type.toLowerCase())) node.internalTag,
   };
+  List<VpnNode> get dnsTunnelNodes =>
+      nodes.where((node) => isDnsTunnelType(node.type)).toList();
+  bool get hasDnsTunnelNodes => dnsTunnelNodes.isNotEmpty;
+
+  /// Tags eligible for the normal quality ranking. DNS tunnels are far too
+  /// slow for everyday auto-selection, so they join only when no ordinary
+  /// candidate has a working URL-test delay (emergency fallback).
+  Set<String> _autoEligibleTags(CoreAutoGroup? group) {
+    final all = _nodeByTag.keys.toSet();
+    final dns = <String>{
+      for (final node in nodes)
+        if (isDnsTunnelType(node.type)) node.internalTag,
+    };
+    if (dns.isEmpty) return all;
+    final ordinaryWorking =
+        group?.items.any(
+          (item) =>
+              all.contains(item.tag) &&
+              !dns.contains(item.tag) &&
+              item.urlTestDelay > 0 &&
+              item.urlTestDelay < autoBestMaxDelayMs,
+        ) ??
+        false;
+    return ordinaryWorking ? all.difference(dns) : all;
+  }
 
   VpnNode? get automaticBestNode => _nodeByTag[_autoBestTag()];
   VpnNode? get manualNode => _nodeByTag[manualNodeTag];
@@ -1149,7 +1174,7 @@ class AppController extends ChangeNotifier {
       return;
     }
     final lowest = _autoGroup;
-    final nodeTags = _nodeByTag.keys.toSet();
+    final nodeTags = _autoEligibleTags(lowest);
     final udpOnlyTags = _udpOnlyNodeTags;
     final mobile = mobileProfileActive;
     const useQuality = true;
@@ -1229,8 +1254,9 @@ class AppController extends ChangeNotifier {
       _scheduleQualityRound(delay: const Duration(seconds: 3));
       return;
     }
+    final eligible = _autoEligibleTags(lowest);
     final selectable = lowest.items
-        .where((item) => _nodeByTag.containsKey(item.tag))
+        .where((item) => eligible.contains(item.tag))
         .toList();
     final items =
         selectable
@@ -1734,6 +1760,96 @@ class AppController extends ChangeNotifier {
   Future<void> setTlsFragment(bool enabled) async {
     if (settings.tlsFragment == enabled) return;
     settings.tlsFragment = enabled;
+    await _settingsChanged(reconnect: true);
+  }
+
+  /// Enables or disables the WARP chain hop.  The core creates a free WARP
+  /// account itself; MA Proxy only sends `chain-status` and the hop options.
+  Future<void> setWarpChainEnabled(bool enabled) async {
+    if (settings.warpChainEnabled == enabled) return;
+    settings.warpChainEnabled = enabled;
+    await _settingsChanged(reconnect: true);
+  }
+
+  Future<void> setWarpChain({
+    required String role,
+    required String mode,
+  }) async {
+    final nextRole = AppSettings.warpRoles.contains(role) ? role : 'unblocker';
+    final nextMode = AppSettings.warpModes.contains(mode) ? mode : 'warp_auto';
+    if (settings.warpChainRole == nextRole && settings.warpMode == nextMode) {
+      return;
+    }
+    final wasEnabled = settings.warpChainEnabled;
+    settings.warpChainRole = nextRole;
+    settings.warpMode = nextMode;
+    final reconnect =
+        status == VpnStatus.connected &&
+        (wasEnabled || settings.warpChainEnabled);
+    await _saveSettings();
+    notifyListeners();
+    if (reconnect) await _reconnectIfConnected();
+  }
+
+  /// Hiddify `use-xray-core-when-possible`.  In core 6.2.1 XHTTP/mKCP/XDRIVE
+  /// links are converted natively, so changing this does not require a
+  /// reconnect; the value is saved for the next parse/start.
+  Future<void> setXrayCoreWhenPossible(bool enabled) async {
+    if (settings.xrayCoreWhenPossible == enabled) return;
+    settings.xrayCoreWhenPossible = enabled;
+    await _saveSettings();
+    notifyListeners();
+  }
+
+  Future<void> setTlsAdvanced({
+    required String fragmentSize,
+    required String fragmentSleep,
+    required bool mixedSniCase,
+    required bool padding,
+    required String paddingSize,
+    required bool spoof,
+    required String spoofSni,
+    required String spoofMethod,
+    required int spoofTtl,
+  }) async {
+    final nextFragmentSize = normalizeRange(fragmentSize, '10-100', max: 60000);
+    final nextFragmentSleep = normalizeRange(
+      fragmentSleep,
+      '50-200',
+      max: 60000,
+    );
+    final nextPaddingSize = normalizeRange(
+      paddingSize,
+      '1200-1500',
+      max: 16000,
+    );
+    final nextSpoofMethod = AppSettings.spoofMethods.contains(spoofMethod)
+        ? spoofMethod
+        : 'wrong-sequence';
+    final nextSpoofSni = spoofSni.trim().isEmpty
+        ? 'www.google.com'
+        : spoofSni.trim();
+    final nextSpoofTtl = spoofTtl >= 1 && spoofTtl <= 255 ? spoofTtl : 8;
+    if (settings.tlsFragmentSize == nextFragmentSize &&
+        settings.tlsFragmentSleep == nextFragmentSleep &&
+        settings.tlsMixedSniCase == mixedSniCase &&
+        settings.tlsPadding == padding &&
+        settings.tlsPaddingSize == nextPaddingSize &&
+        settings.tlsSpoofEnabled == spoof &&
+        settings.tlsSpoofSni == nextSpoofSni &&
+        settings.tlsSpoofMethod == nextSpoofMethod &&
+        settings.tlsSpoofTtl == nextSpoofTtl) {
+      return;
+    }
+    settings.tlsFragmentSize = nextFragmentSize;
+    settings.tlsFragmentSleep = nextFragmentSleep;
+    settings.tlsMixedSniCase = mixedSniCase;
+    settings.tlsPadding = padding;
+    settings.tlsPaddingSize = nextPaddingSize;
+    settings.tlsSpoofEnabled = spoof;
+    settings.tlsSpoofSni = nextSpoofSni;
+    settings.tlsSpoofMethod = nextSpoofMethod;
+    settings.tlsSpoofTtl = nextSpoofTtl;
     await _settingsChanged(reconnect: true);
   }
 

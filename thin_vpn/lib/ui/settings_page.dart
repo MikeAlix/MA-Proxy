@@ -31,18 +31,26 @@ class SettingsPage extends StatelessWidget {
         final android = controller.isAndroid;
         // Windows: executable paths (process matching rules). Android: package
         // names (native VpnService allowlist).
-        final perAppItems = android ? settings.perAppPackages : settings.perAppPaths;
+        final perAppItems = android
+            ? settings.perAppPackages
+            : settings.perAppPaths;
         final currentDns = kDnsPresets.firstWhere(
           (preset) => preset.id == settings.dnsPreset,
           orElse: () => kDnsPresets.first,
         );
         final dnsSubtitle = settings.dnsPreset == 'custom'
-            ? (settings.customDns.isEmpty ? l.settingsDnsCustomNotSet : settings.customDns)
+            ? (settings.customDns.isEmpty
+                  ? l.settingsDnsCustomNotSet
+                  : settings.customDns)
             : currentDns.address;
         final domainSubtitle = settings.domainMode == 'allProxy'
             ? l.domainAllProxyShort
             : l.domainRuDirectShort;
         final autoUpdateSubtitle = _autoUpdateSubtitle(l, controller, settings);
+        final divider = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Divider(height: 1, color: AppColors.border(dark)),
+        );
 
         return CenteredPage(
           child: ListView(
@@ -99,92 +107,108 @@ class SettingsPage extends StatelessWidget {
                       _AndroidBatteryCard(controller: controller),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Divider(height: 1, color: AppColors.border(dark)),
+                        child: Divider(
+                          height: 1,
+                          color: AppColors.border(dark),
+                        ),
                       ),
                       _AndroidAlwaysOnCard(controller: controller),
                     ],
-                    if (!android) Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 10, 4),
-                      child: Row(
-                        children: [
-                          const GradientIconTile(Icons.power_settings_new_rounded, size: 40, radius: 12),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  l.settingsAutoStart,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: AppText.bodyFamily,
-                                    fontFamilyFallback: AppText.fallback,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.text(dark),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  l.settingsAutoStartSubtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: AppText.bodyFamily,
-                                    fontFamilyFallback: AppText.fallback,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.muted(dark),
-                                  ),
-                                ),
-                              ],
+                    if (!android)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 10, 4),
+                        child: Row(
+                          children: [
+                            const GradientIconTile(
+                              Icons.power_settings_new_rounded,
+                              size: 40,
+                              radius: 12,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Switch(
-                            value: settings.autoStart,
-                            onChanged: (value) => runUiAction(
-                              context,
-                              () => controller.setAutoStart(value),
-                            ),
-                            mouseCursor: SystemMouseCursors.click,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!android) Padding(
-                      padding: const EdgeInsets.fromLTRB(65, 0, 14, 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(Icons.info_outline_rounded, size: 13, color: AppColors.faint(dark)),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              l.settingsAutoStartTrayNote,
-                              style: TextStyle(
-                                fontFamily: AppText.bodyFamily,
-                                fontFamilyFallback: AppText.fallback,
-                                fontSize: 11,
-                                height: 1.35,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.muted(dark),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l.settingsAutoStart,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: AppText.bodyFamily,
+                                      fontFamilyFallback: AppText.fallback,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.text(dark),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l.settingsAutoStartSubtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: AppText.bodyFamily,
+                                      fontFamilyFallback: AppText.fallback,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.muted(dark),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Switch(
+                              value: settings.autoStart,
+                              onChanged: (value) => runUiAction(
+                                context,
+                                () => controller.setAutoStart(value),
+                              ),
+                              mouseCursor: SystemMouseCursors.click,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    if (!android)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(65, 0, 14, 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 13,
+                                color: AppColors.faint(dark),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                l.settingsAutoStartTrayNote,
+                                style: TextStyle(
+                                  fontFamily: AppText.bodyFamily,
+                                  fontFamilyFallback: AppText.fallback,
+                                  fontSize: 11,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.muted(dark),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (!android && controller.autostartError != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                        child: _InlineError(message: controller.autostartError!),
+                        child: _InlineError(
+                          message: controller.autostartError!,
+                        ),
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -197,7 +221,11 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const GradientIconTile(Icons.palette_outlined, size: 40, radius: 12),
+                              const GradientIconTile(
+                                Icons.palette_outlined,
+                                size: 40,
+                                radius: 12,
+                              ),
                               const SizedBox(width: 11),
                               Expanded(
                                 child: Text(
@@ -257,7 +285,11 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const GradientIconTile(Icons.language_rounded, size: 40, radius: 12),
+                              const GradientIconTile(
+                                Icons.language_rounded,
+                                size: 40,
+                                radius: 12,
+                              ),
                               const SizedBox(width: 11),
                               Expanded(
                                 child: Text(
@@ -283,8 +315,14 @@ class SettingsPage extends StatelessWidget {
                               () => controller.setLanguage(value),
                             ),
                             options: [
-                              _SegmentOption<String>(value: 'ru', label: l.languageRussian),
-                              _SegmentOption<String>(value: 'en', label: l.languageEnglish),
+                              _SegmentOption<String>(
+                                value: 'ru',
+                                label: l.languageRussian,
+                              ),
+                              _SegmentOption<String>(
+                                value: 'en',
+                                label: l.languageEnglish,
+                              ),
                             ],
                           ),
                         ],
@@ -306,7 +344,11 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           const Padding(
                             padding: EdgeInsets.only(top: 2),
-                            child: GradientIconTile(Icons.apps_rounded, size: 40, radius: 12),
+                            child: GradientIconTile(
+                              Icons.apps_rounded,
+                              size: 40,
+                              radius: 12,
+                            ),
                           ),
                           const SizedBox(width: 11),
                           Expanded(
@@ -348,7 +390,8 @@ class SettingsPage extends StatelessWidget {
                             value: settings.perAppEnabled,
                             onChanged: (value) => _togglePerApp(context, value),
                             mouseCursor: SystemMouseCursors.click,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                           ),
                         ],
                       ),
@@ -356,7 +399,10 @@ class SettingsPage extends StatelessWidget {
                     if (settings.perAppEnabled) ...[
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Divider(height: 1, color: AppColors.border(dark)),
+                        child: Divider(
+                          height: 1,
+                          color: AppColors.border(dark),
+                        ),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
@@ -380,7 +426,11 @@ class SettingsPage extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               l.appsCount(perAppItems.length),
-                              style: AppText.digits(size: 10.5, weight: FontWeight.w600, color: AppColors.faint(dark)),
+                              style: AppText.digits(
+                                size: 10.5,
+                                weight: FontWeight.w600,
+                                color: AppColors.faint(dark),
+                              ),
                             ),
                           ],
                         ),
@@ -403,8 +453,14 @@ class SettingsPage extends StatelessWidget {
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 6),
                                   child: android
-                                      ? _AndroidPerAppTile(package: item, controller: controller)
-                                      : _PerAppTile(path: item, controller: controller),
+                                      ? _AndroidPerAppTile(
+                                          package: item,
+                                          controller: controller,
+                                        )
+                                      : _PerAppTile(
+                                          path: item,
+                                          controller: controller,
+                                        ),
                                 ),
                             ],
                           ),
@@ -431,6 +487,61 @@ class SettingsPage extends StatelessWidget {
                 l: l,
                 dark: dark,
                 android: android,
+              ),
+              const SizedBox(height: 20),
+              _SectionTitle(l.settingsEngine),
+              SectionCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _ResilienceSwitchRow(
+                      icon: Icons.security_rounded,
+                      title: l.settingsWarpChain,
+                      subtitle: l.settingsWarpChainSubtitle,
+                      value: settings.warpChainEnabled,
+                      onChanged: (value) => runUiAction(
+                        context,
+                        () => controller.setWarpChainEnabled(value),
+                      ),
+                    ),
+                    divider,
+                    _NavRow(
+                      icon: Icons.tune_rounded,
+                      title: l.settingsWarpMode,
+                      subtitle: _warpSubtitle(l, settings),
+                      onTap: () => showWarpChainDialog(context, controller),
+                    ),
+                    divider,
+                    _ResilienceSwitchRow(
+                      icon: Icons.code_rounded,
+                      title: l.settingsXrayParsing,
+                      subtitle: l.settingsXrayParsingSubtitle,
+                      value: settings.xrayCoreWhenPossible,
+                      onChanged: (value) => runUiAction(
+                        context,
+                        () => controller.setXrayCoreWhenPossible(value),
+                      ),
+                    ),
+                    divider,
+                    _NavRow(
+                      icon: Icons.enhanced_encryption_rounded,
+                      title: l.settingsTlsAdvanced,
+                      subtitle: _tlsAdvancedSummary(l, settings),
+                      onTap: () => showTlsAdvancedDialog(context, controller),
+                    ),
+                    divider,
+                    _NavRow(
+                      icon: Icons.dns_outlined,
+                      title: l.dnsTunnelsTitle,
+                      subtitle: controller.hasDnsTunnelNodes
+                          ? l.dnsTunnelsAvailable(
+                              controller.dnsTunnelNodes.length,
+                            )
+                          : l.dnsTunnelsNone,
+                      onTap: () => showDnsTunnelsDialog(context, controller),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
               _SectionTitle(l.settingsAbout),
@@ -478,17 +589,28 @@ class SettingsPage extends StatelessWidget {
                     ),
                     if (!android)
                       Pressable(
-                        onTap: () => _openDataFolder(context, controller.paths.dataDir.path),
+                        onTap: () => _openDataFolder(
+                          context,
+                          controller.paths.dataDir.path,
+                        ),
                         borderRadius: 22,
                         hoverScale: 1.0,
                         pressScale: 0.995,
-                        hoverColor: AppColors.brandBlue.withValues(alpha: dark ? 0.09 : 0.04),
-                        splashColor: AppColors.brandBlue.withValues(alpha: 0.10),
+                        hoverColor: AppColors.brandBlue.withValues(
+                          alpha: dark ? 0.09 : 0.04,
+                        ),
+                        splashColor: AppColors.brandBlue.withValues(
+                          alpha: 0.10,
+                        ),
                         padding: const EdgeInsets.fromLTRB(14, 11, 12, 12),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const GradientIconTile(Icons.folder_open_rounded, size: 40, radius: 12),
+                            const GradientIconTile(
+                              Icons.folder_open_rounded,
+                              size: 40,
+                              radius: 12,
+                            ),
                             const SizedBox(width: 11),
                             Expanded(
                               child: Column(
@@ -539,7 +661,11 @@ class SettingsPage extends StatelessWidget {
                             const SizedBox(width: 8),
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
-                              child: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.muted(dark)),
+                              child: Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                                color: AppColors.muted(dark),
+                              ),
                             ),
                           ],
                         ),
@@ -557,7 +683,11 @@ class SettingsPage extends StatelessWidget {
   /// Interval plus a compact live status for the «Автопроверка подписок» row:
   /// «Каждый час · обновлено 05:23» / «… · проверка 06:00» / «… · ошибка».
   /// Without URL subscriptions only the interval is shown (details in dialog).
-  static String _autoUpdateSubtitle(L l, AppController controller, AppSettings settings) {
+  static String _autoUpdateSubtitle(
+    L l,
+    AppController controller,
+    AppSettings settings,
+  ) {
     final base = l.autoUpdateInterval(settings.autoUpdateMinutes);
     final hasUrlSubs = controller.hasUrlSubscriptions;
     if (settings.autoUpdateMinutes <= 0 || !hasUrlSubs) return base;
@@ -631,7 +761,11 @@ class _AboutBrandPanel extends StatelessWidget {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF101E4E), Color(0xFF0B1539), Color(0xFF0A1230)],
+                colors: [
+                  Color(0xFF101E4E),
+                  Color(0xFF0B1539),
+                  Color(0xFF0A1230),
+                ],
                 stops: [0.0, 0.55, 1.0],
               )
             : const LinearGradient(
@@ -640,7 +774,9 @@ class _AboutBrandPanel extends StatelessWidget {
                 colors: [Colors.white, Color(0xFFF6F9FF), Color(0xFFEEF4FF)],
                 stops: [0.0, 0.55, 1.0],
               ),
-        border: Border.all(color: dark ? const Color(0xFF2B4692) : const Color(0xFFDDE6FA)),
+        border: Border.all(
+          color: dark ? const Color(0xFF2B4692) : const Color(0xFFDDE6FA),
+        ),
         boxShadow: dark
             ? [
                 BoxShadow(
@@ -678,7 +814,9 @@ class _AboutBrandPanel extends StatelessWidget {
               child: IgnorePointer(
                 child: _PanelGlow(
                   size: 190,
-                  color: AppColors.brandBlue.withValues(alpha: dark ? 0.30 : 0.12),
+                  color: AppColors.brandBlue.withValues(
+                    alpha: dark ? 0.30 : 0.12,
+                  ),
                 ),
               ),
             ),
@@ -688,7 +826,9 @@ class _AboutBrandPanel extends StatelessWidget {
               child: IgnorePointer(
                 child: _PanelGlow(
                   size: 200,
-                  color: AppColors.brandViolet.withValues(alpha: dark ? 0.24 : 0.10),
+                  color: AppColors.brandViolet.withValues(
+                    alpha: dark ? 0.24 : 0.10,
+                  ),
                 ),
               ),
             ),
@@ -703,8 +843,12 @@ class _AboutBrandPanel extends StatelessWidget {
                     gradient: LinearGradient(
                       colors: [
                         Colors.transparent,
-                        dark ? AppColors.brandCyan.withValues(alpha: 0.70) : AppColors.brandBlue.withValues(alpha: 0.45),
-                        dark ? AppColors.brandViolet.withValues(alpha: 0.65) : AppColors.brandViolet.withValues(alpha: 0.35),
+                        dark
+                            ? AppColors.brandCyan.withValues(alpha: 0.70)
+                            : AppColors.brandBlue.withValues(alpha: 0.45),
+                        dark
+                            ? AppColors.brandViolet.withValues(alpha: 0.65)
+                            : AppColors.brandViolet.withValues(alpha: 0.35),
                         Colors.transparent,
                       ],
                       stops: const [0.0, 0.42, 0.68, 1.0],
@@ -723,9 +867,7 @@ class _AboutBrandPanel extends StatelessWidget {
                   final lockWidth = constraints.maxWidth < 404
                       ? constraints.maxWidth
                       : 404.0;
-                  return Center(
-                    child: BrandLockup(width: lockWidth),
-                  );
+                  return Center(child: BrandLockup(width: lockWidth));
                 },
               ),
             ),
@@ -865,7 +1007,11 @@ class _NavRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.muted(dark)),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: AppColors.muted(dark),
+          ),
         ],
       ),
     );
@@ -1025,10 +1171,16 @@ class _SegmentButton<T> extends StatelessWidget {
           ? BoxDecoration(
               gradient: AppColors.tintGradient(dark, strength: 1.25),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.brandBlue.withValues(alpha: dark ? 0.58 : 0.42)),
+              border: Border.all(
+                color: AppColors.brandBlue.withValues(
+                  alpha: dark ? 0.58 : 0.42,
+                ),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.brandBlue.withValues(alpha: dark ? 0.22 : 0.12),
+                  color: AppColors.brandBlue.withValues(
+                    alpha: dark ? 0.22 : 0.12,
+                  ),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
@@ -1057,7 +1209,9 @@ class _PerAppTile extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fileName = p.basename(path);
     final accent = AppColors.appAccent(fileName);
-    final letter = fileName.trim().isEmpty ? '•' : fileName.trim().characters.first.toUpperCase();
+    final letter = fileName.trim().isEmpty
+        ? '•'
+        : fileName.trim().characters.first.toUpperCase();
     final busy = controller.isBusy;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
@@ -1075,14 +1229,18 @@ class _PerAppTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: accent.withValues(alpha: dark ? 0.22 : 0.14),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: accent.withValues(alpha: dark ? 0.40 : 0.26)),
+              border: Border.all(
+                color: accent.withValues(alpha: dark ? 0.40 : 0.26),
+              ),
             ),
             child: Text(
               letter,
               style: AppText.digits(
                 size: 13,
                 weight: FontWeight.w700,
-                color: dark ? Color.lerp(accent, Colors.white, 0.45)! : Color.lerp(accent, Colors.black, 0.2)!,
+                color: dark
+                    ? Color.lerp(accent, Colors.white, 0.45)!
+                    : Color.lerp(accent, Colors.black, 0.2)!,
               ),
             ),
           ),
@@ -1125,16 +1283,23 @@ class _PerAppTile extends StatelessWidget {
             onPressed: busy
                 ? null
                 : () => runUiAction(
-                      context,
-                      () => controller.removePerAppPath(path),
-                    ),
-            mouseCursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
+                    context,
+                    () => controller.removePerAppPath(path),
+                  ),
+            mouseCursor: busy
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
             tooltip: l.removeAppTooltip,
-            icon: Icon(Icons.close_rounded, size: 17, color: busy ? AppColors.faint(dark) : AppColors.muted(dark)),
+            icon: Icon(
+              Icons.close_rounded,
+              size: 17,
+              color: busy ? AppColors.faint(dark) : AppColors.muted(dark),
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 32, height: 32),
             style: IconButton.styleFrom(
-              hoverColor: AppColors.danger(dark).withValues(alpha: dark ? 0.18 : 0.10),
+              hoverColor: AppColors.danger(dark)
+                  .withValues(alpha: dark ? 0.18 : 0.10),
             ),
           ),
         ],
@@ -1158,7 +1323,8 @@ class _AndroidBatteryCard extends StatefulWidget {
   State<_AndroidBatteryCard> createState() => _AndroidBatteryCardState();
 }
 
-class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBindingObserver {
+class _AndroidBatteryCardState extends State<_AndroidBatteryCard>
+    with WidgetsBindingObserver {
   bool _busy = false;
 
   @override
@@ -1202,26 +1368,26 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
   }
 
   Future<void> _allowBattery() => _run(() async {
-        final ignoring = widget.controller.androidBatteryExempt;
-        if (ignoring) {
-          await AndroidBridge.openBatteryOptimizationSettings();
-        } else {
-          final opened = await AndroidBridge.requestIgnoreBatteryOptimizations();
-          if (!opened) await AndroidBridge.openBatteryOptimizationSettings();
-        }
-      });
+    final ignoring = widget.controller.androidBatteryExempt;
+    if (ignoring) {
+      await AndroidBridge.openBatteryOptimizationSettings();
+    } else {
+      final opened = await AndroidBridge.requestIgnoreBatteryOptimizations();
+      if (!opened) await AndroidBridge.openBatteryOptimizationSettings();
+    }
+  });
 
   Future<void> _allowNotifications() => _run(() async {
-        await AndroidBridge.openNotificationSettings();
-      });
+    await AndroidBridge.openNotificationSettings();
+  });
 
   Future<void> _openAppSettings() => _run(() async {
-        await AndroidBridge.openAppDetailsSettings();
-      });
+    await AndroidBridge.openAppDetailsSettings();
+  });
 
   Future<void> _openAutoStart() => _run(() async {
-        await AndroidBridge.openAutoStartSettings();
-      });
+    await AndroidBridge.openAutoStartSettings();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1231,7 +1397,9 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
     final batteryOk = controller.androidBatteryExempt;
     final notesOk = controller.androidNotificationsEnabled;
     final ready = controller.androidBackgroundReady;
-    final readyColor = ready ? AppColors.success(dark) : AppColors.warning(dark);
+    final readyColor = ready
+        ? AppColors.success(dark)
+        : AppColors.warning(dark);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
@@ -1240,7 +1408,11 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GradientIconTile(Icons.battery_saver_rounded, size: 40, radius: 12),
+              const GradientIconTile(
+                Icons.battery_saver_rounded,
+                size: 40,
+                radius: 12,
+              ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -1266,7 +1438,9 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
                         Padding(
                           padding: const EdgeInsets.only(top: 1),
                           child: Icon(
-                            ready ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                            ready
+                                ? Icons.check_circle_rounded
+                                : Icons.warning_amber_rounded,
                             size: 13,
                             color: readyColor,
                           ),
@@ -1311,7 +1485,9 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
             icon: Icons.notifications_active_rounded,
             title: l.androidNotifications,
             ok: notesOk,
-            status: notesOk ? l.androidNotificationsAllowed : l.androidNotificationsDenied,
+            status: notesOk
+                ? l.androidNotificationsAllowed
+                : l.androidNotificationsDenied,
             trailing: notesOk
                 ? const _AndroidOkMark()
                 : _AndroidMiniAction(
@@ -1341,7 +1517,11 @@ class _AndroidBatteryCardState extends State<_AndroidBatteryCard> with WidgetsBi
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(Icons.info_outline_rounded, size: 13, color: AppColors.faint(dark)),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 13,
+                  color: AppColors.faint(dark),
+                ),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1407,7 +1587,11 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GradientIconTile(Icons.vpn_lock_rounded, size: 40, radius: 12),
+              const GradientIconTile(
+                Icons.vpn_lock_rounded,
+                size: 40,
+                radius: 12,
+              ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -1456,14 +1640,20 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
             decoration: BoxDecoration(
               color: warning.withValues(alpha: dark ? 0.10 : 0.08),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: warning.withValues(alpha: dark ? 0.28 : 0.24)),
+              border: Border.all(
+                color: warning.withValues(alpha: dark ? 0.28 : 0.24),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
-                  child: Icon(Icons.info_outline_rounded, size: 13, color: warning),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 13,
+                    color: warning,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1518,7 +1708,11 @@ class _AndroidStatusRow extends StatelessWidget {
             shape: BoxShape.circle,
             color: color.withValues(alpha: dark ? 0.16 : 0.11),
           ),
-          child: Icon(ok ? Icons.check_rounded : Icons.error_outline_rounded, size: 14, color: color),
+          child: Icon(
+            ok ? Icons.check_rounded : Icons.error_outline_rounded,
+            size: 14,
+            color: color,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -1554,10 +1748,7 @@ class _AndroidStatusRow extends StatelessWidget {
             ],
           ),
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: 6),
-          trailing!,
-        ],
+        if (trailing != null) ...[const SizedBox(width: 6), trailing!],
       ],
     );
   }
@@ -1576,7 +1767,11 @@ class _AndroidOkMark extends StatelessWidget {
         shape: BoxShape.circle,
         color: AppColors.success(dark).withValues(alpha: dark ? 0.16 : 0.12),
       ),
-      child: Icon(Icons.check_rounded, size: 16, color: AppColors.success(dark)),
+      child: Icon(
+        Icons.check_rounded,
+        size: 16,
+        color: AppColors.success(dark),
+      ),
     );
   }
 }
@@ -1677,7 +1872,8 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
 
   Future<void> _load() async {
     if (AndroidApps.labelFor(widget.package) != widget.package) {
-      if (mounted) setState(() => _label = AndroidApps.labelFor(widget.package));
+      if (mounted)
+        setState(() => _label = AndroidApps.labelFor(widget.package));
       return;
     }
     try {
@@ -1693,7 +1889,9 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final label = _label ?? AndroidApps.labelFor(widget.package);
     final accent = AppColors.appAccent(label);
-    final letter = label.trim().isEmpty ? '•' : label.trim().characters.first.toUpperCase();
+    final letter = label.trim().isEmpty
+        ? '•'
+        : label.trim().characters.first.toUpperCase();
     final busy = widget.controller.isBusy;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
@@ -1711,14 +1909,18 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
             decoration: BoxDecoration(
               color: accent.withValues(alpha: dark ? 0.22 : 0.14),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: accent.withValues(alpha: dark ? 0.40 : 0.26)),
+              border: Border.all(
+                color: accent.withValues(alpha: dark ? 0.40 : 0.26),
+              ),
             ),
             child: Text(
               letter,
               style: AppText.digits(
                 size: 13,
                 weight: FontWeight.w700,
-                color: dark ? Color.lerp(accent, Colors.white, 0.45)! : Color.lerp(accent, Colors.black, 0.2)!,
+                color: dark
+                    ? Color.lerp(accent, Colors.white, 0.45)!
+                    : Color.lerp(accent, Colors.black, 0.2)!,
               ),
             ),
           ),
@@ -1761,22 +1963,53 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
             onPressed: busy
                 ? null
                 : () => runUiAction(
-                      context,
-                      () => widget.controller.removePerAppPackage(widget.package),
-                    ),
-            mouseCursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
+                    context,
+                    () => widget.controller.removePerAppPackage(widget.package),
+                  ),
+            mouseCursor: busy
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
             tooltip: l.removeAppTooltip,
-            icon: Icon(Icons.close_rounded, size: 17, color: busy ? AppColors.faint(dark) : AppColors.muted(dark)),
+            icon: Icon(
+              Icons.close_rounded,
+              size: 17,
+              color: busy ? AppColors.faint(dark) : AppColors.muted(dark),
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 32, height: 32),
             style: IconButton.styleFrom(
-              hoverColor: AppColors.danger(dark).withValues(alpha: dark ? 0.18 : 0.10),
+              hoverColor: AppColors.danger(dark)
+                  .withValues(alpha: dark ? 0.18 : 0.10),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+String _warpSubtitle(L l, AppSettings s) {
+  if (!s.warpChainEnabled) return l.warpOffSubtitle;
+  final role = s.warpChainRole == 'extra_security'
+      ? l.warpRoleExtraSecurity
+      : l.warpRoleUnblocker;
+  final mode = switch (s.warpMode) {
+    'warp' => l.warpModeWireguard,
+    'warp_awg' => l.warpModeAwg,
+    'warp_masque' => l.warpModeMasque,
+    _ => l.warpModeAuto,
+  };
+  return '$role · $mode';
+}
+
+String _tlsAdvancedSummary(L l, AppSettings s) {
+  final parts = <String>[];
+  if (s.tlsFragment) {
+    parts.add('Frag ${s.tlsFragmentSize} / ${s.tlsFragmentSleep}');
+  }
+  if (s.tlsPadding) parts.add('Padding ${s.tlsPaddingSize}');
+  if (s.tlsSpoofEnabled) parts.add('Spoof ${s.tlsSpoofMethod}');
+  return parts.isEmpty ? l.settingsTlsAdvancedSubtitle : parts.join(' · ');
 }
 
 class _ResilienceCard extends StatelessWidget {
@@ -1821,10 +2054,8 @@ class _ResilienceCard extends StatelessWidget {
             title: l.settingsTlsFragment,
             subtitle: l.settingsTlsFragmentSubtitle,
             value: settings.tlsFragment,
-            onChanged: (value) => runUiAction(
-              context,
-              () => controller.setTlsFragment(value),
-            ),
+            onChanged: (value) =>
+                runUiAction(context, () => controller.setTlsFragment(value)),
           ),
           divider,
           _NavRow(
@@ -1927,10 +2158,8 @@ Future<void> _editTestUrl(
 ) async {
   final value = await showDialog<String>(
     context: context,
-    builder: (_) => _TestUrlDialog(
-      initial: controller.settings.normalizedTestUrl,
-      l: l,
-    ),
+    builder: (_) =>
+        _TestUrlDialog(initial: controller.settings.normalizedTestUrl, l: l),
   );
   if (value == null || !context.mounted) return;
   await runUiAction(context, () => controller.setRussianTestUrl(value));
@@ -2008,10 +2237,7 @@ class _TestUrlDialogState extends State<_TestUrlDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(widget.l.cancel),
         ),
-        FilledButton(
-          onPressed: _apply,
-          child: Text(widget.l.apply),
-        ),
+        FilledButton(onPressed: _apply, child: Text(widget.l.apply)),
       ],
     );
   }
@@ -2094,7 +2320,11 @@ class _DiagnosticsDialog extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const GradientIconTile(Icons.monitor_heart_rounded, size: 36, radius: 10),
+                    const GradientIconTile(
+                      Icons.monitor_heart_rounded,
+                      size: 36,
+                      radius: 10,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -2123,14 +2353,26 @@ class _DiagnosticsDialog extends StatelessWidget {
                       builder: (context, _) {
                         final settings = controller.settings;
                         final node = controller.displayedNode;
-                        final delay = node == null ? null : controller.delayFor(node.internalTag);
-                        final speed = node == null ? null : controller.downloadSpeedFor(node.internalTag);
-                        final sorted = [...controller.nodes]..sort((a, b) {
-                            final sa = controller.downloadSpeedFor(a.internalTag) ?? -1;
-                            final sb = controller.downloadSpeedFor(b.internalTag) ?? -1;
+                        final delay = node == null
+                            ? null
+                            : controller.delayFor(node.internalTag);
+                        final speed = node == null
+                            ? null
+                            : controller.downloadSpeedFor(node.internalTag);
+                        final sorted = [...controller.nodes]
+                          ..sort((a, b) {
+                            final sa =
+                                controller.downloadSpeedFor(a.internalTag) ??
+                                -1;
+                            final sb =
+                                controller.downloadSpeedFor(b.internalTag) ??
+                                -1;
                             if (sa != sb) return sb.compareTo(sa);
-                            return (controller.delayFor(a.internalTag) ?? 999999)
-                                .compareTo(controller.delayFor(b.internalTag) ?? 999999);
+                            return (controller.delayFor(a.internalTag) ??
+                                    999999)
+                                .compareTo(
+                                  controller.delayFor(b.internalTag) ?? 999999,
+                                );
                           });
                         final network = switch (controller.networkType) {
                           'wifi' => l.diagnosticsWifi,
@@ -2157,23 +2399,57 @@ class _DiagnosticsDialog extends StatelessWidget {
                                     ? l.diagnosticsMobileActive
                                     : l.diagnosticsMobileInactive,
                               ),
-                            _row(context, l.diagnosticsCurrentServer, node?.name ?? l.diagnosticsNoData),
-                            _row(context, l.diagnosticsDelay, delay == null ? '—' : '$delay мс'),
-                            _row(context, l.diagnosticsDownloadSpeed, _formatSpeed(speed)),
-                            _row(context, l.diagnosticsTestUrl, settings.normalizedTestUrl),
-                            _row(context, l.diagnosticsLastQuality, _formatClock(controller.lastQualityRoundAt)),
+                            _row(
+                              context,
+                              l.diagnosticsCurrentServer,
+                              node?.name ?? l.diagnosticsNoData,
+                            ),
+                            _row(
+                              context,
+                              l.diagnosticsDelay,
+                              delay == null ? '—' : '$delay мс',
+                            ),
+                            _row(
+                              context,
+                              l.diagnosticsDownloadSpeed,
+                              _formatSpeed(speed),
+                            ),
+                            _row(
+                              context,
+                              l.diagnosticsTestUrl,
+                              settings.normalizedTestUrl,
+                            ),
+                            _row(
+                              context,
+                              l.diagnosticsLastQuality,
+                              _formatClock(controller.lastQualityRoundAt),
+                            ),
                             if (lastSub != null)
-                              _row(context, l.diagnosticsSubscription, _formatClock(lastSub)),
+                              _row(
+                                context,
+                                l.diagnosticsSubscription,
+                                _formatClock(lastSub),
+                              ),
                             if (controller.nextAutoUpdateRetryAt != null)
-                              _row(context, l.diagnosticsRetry, _formatClock(controller.nextAutoUpdateRetryAt)),
+                              _row(
+                                context,
+                                l.diagnosticsRetry,
+                                _formatClock(controller.nextAutoUpdateRetryAt),
+                              ),
                             if (controller.autoUpdateError != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                                padding: const EdgeInsets.only(
+                                  top: 4,
+                                  bottom: 4,
+                                ),
                                 child: Text(
                                   controller.autoUpdateError!,
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11, color: AppColors.danger(dark)),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.danger(dark),
+                                  ),
                                 ),
                               ),
                             const SizedBox(height: 8),
@@ -2189,10 +2465,15 @@ class _DiagnosticsDialog extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             if (sorted.isEmpty)
-                              Text(l.diagnosticsNoData, style: const TextStyle(fontSize: 11.5)),
+                              Text(
+                                l.diagnosticsNoData,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
                             for (final item in sorted.take(6))
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
                                 child: Row(
                                   children: [
                                     Expanded(
@@ -2200,23 +2481,37 @@ class _DiagnosticsDialog extends StatelessWidget {
                                         item.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      controller.delayFor(item.internalTag) == null
+                                      controller.delayFor(item.internalTag) ==
+                                              null
                                           ? '—'
                                           : '${controller.delayFor(item.internalTag)} мс',
-                                      style: TextStyle(fontSize: 11, color: AppColors.muted(dark)),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.muted(dark),
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
                                     SizedBox(
                                       width: 70,
                                       child: Text(
-                                        _formatSpeed(controller.downloadSpeedFor(item.internalTag)),
+                                        _formatSpeed(
+                                          controller.downloadSpeedFor(
+                                            item.internalTag,
+                                          ),
+                                        ),
                                         textAlign: TextAlign.end,
-                                        style: TextStyle(fontSize: 11, color: AppColors.muted(dark)),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.muted(dark),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -2225,7 +2520,11 @@ class _DiagnosticsDialog extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               l.diagnosticsSpeedSource,
-                              style: TextStyle(fontSize: 10, height: 1.3, color: AppColors.faint(dark)),
+                              style: TextStyle(
+                                fontSize: 10,
+                                height: 1.3,
+                                color: AppColors.faint(dark),
+                              ),
                             ),
                           ],
                         );

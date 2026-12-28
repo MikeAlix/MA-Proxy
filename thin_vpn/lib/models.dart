@@ -51,10 +51,63 @@ String protocolLabel(String type) {
       return 'Tor';
     case 'shadowquic':
       return 'ShadowQUIC';
+    case 'dnstt':
+      return 'DNSTT';
+    case 'masterdns':
+      return 'MasterDNS';
+    case 'soar':
+      return 'Soar';
+    case 'awg':
+      return 'AmneziaWG';
+    case 'warp':
+      return 'WARP';
+    case 'masque':
+      return 'MASQUE';
+    case 'gooserelay':
+      return 'GooseRelay';
+    case 'psiphon':
+      return 'Psiphon';
+    case 'sudoku':
+      return 'Sudoku';
     default:
       return type.isEmpty ? 'PROXY' : type.toUpperCase();
   }
 }
+
+/// Display name for a transport inside VLESS/VMess/Trojan.
+String transportLabel(String type) {
+  switch (type.toLowerCase()) {
+    case 'xhttp':
+      return 'XHTTP';
+    case 'mkcp':
+    case 'kcp':
+      return 'mKCP';
+    case 'xdrive':
+      return 'XDRIVE';
+    case 'ws':
+    case 'websocket':
+      return 'WebSocket';
+    case 'grpc':
+      return 'gRPC';
+    case 'quic':
+      return 'QUIC';
+    case 'http':
+      return 'HTTP';
+    case 'httpupgrade':
+      return 'HTTPUpgrade';
+    case 'splithttp':
+      return 'SplitHTTP';
+    default:
+      return '';
+  }
+}
+
+/// Outbound/endpoint types of DNS tunnels.  They are valid proxies but are
+/// very slow and only carry TCP; MA Proxy keeps them for manual/emergency use.
+const dnsTunnelTypes = <String>{'dnstt', 'masterdns', 'soar'};
+
+bool isDnsTunnelType(String type) =>
+    dnsTunnelTypes.contains(type.toLowerCase());
 
 List<Map<String, dynamic>> _maps(dynamic value) {
   if (value is! List) return const [];
@@ -71,6 +124,7 @@ class VpnNode {
     required this.type,
     required this.name,
     required this.sourceName,
+    this.transport = '',
   });
 
   final String profileId;
@@ -78,9 +132,17 @@ class VpnNode {
   final String type;
   final String name;
   final String sourceName;
+  final String transport;
 
   String get internalTag => internalTagFor(profileId, originalTag);
-  String get protocol => protocolLabel(type);
+  String get protocol {
+    final base = protocolLabel(type);
+    final extra = transportLabel(transport);
+    if (extra.isEmpty || base.toUpperCase().contains(extra.toUpperCase())) {
+      return base;
+    }
+    return '$base · $extra';
+  }
 }
 
 String internalTagFor(String profileId, String originalTag) =>
@@ -113,29 +175,58 @@ class VpnProfile {
 
   List<VpnNode> get nodes {
     final result = <VpnNode>[];
+    final byTag = <String, Map<String, dynamic>>{};
+    for (final item in [...outbounds, ...endpoints]) {
+      final tag = item['tag'];
+      if (tag is String) byTag[tag] = item;
+    }
+
+    String transportOf(Map<String, dynamic> item) {
+      final transport = item['transport'];
+      if (transport is Map) return transport['type']?.toString() ?? '';
+      return '';
+    }
+
+    String effectiveType(Map<String, dynamic> item) {
+      final own = item['type']?.toString() ?? 'proxy';
+      final detour = item['detour'];
+      if (detour is String) {
+        final targetType = byTag[detour]?['type']?.toString() ?? '';
+        if (dnsTunnelTypes.contains(targetType.toLowerCase()))
+          return targetType;
+      }
+      return own;
+    }
+
     for (final outbound in outbounds) {
       final tag = outbound['tag'];
       if (tag is! String) continue;
+      // Hiddify marks helper outbounds (for example the DNSTT tunnel behind a
+      // visible SOCKS backend) with §hide§.  They are not selectable nodes.
+      if (tag.contains('§hide§')) continue;
       result.add(
         VpnNode(
           profileId: id,
           originalTag: tag,
-          type: outbound['type']?.toString() ?? 'proxy',
+          type: effectiveType(outbound),
           name: cleanDisplayTag(tag),
           sourceName: name,
+          transport: transportOf(outbound),
         ),
       );
     }
     for (final endpoint in endpoints) {
       final tag = endpoint['tag'];
       if (tag is! String) continue;
+      if (tag.contains('§hide§')) continue;
       result.add(
         VpnNode(
           profileId: id,
           originalTag: tag,
-          type: endpoint['type']?.toString() ?? 'endpoint',
+          type: effectiveType(endpoint),
           name: cleanDisplayTag(tag),
           sourceName: name,
+          transport: transportOf(endpoint),
         ),
       );
     }

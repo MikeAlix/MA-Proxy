@@ -153,6 +153,206 @@ void main() {
     expect(profile.nodes.single.protocol, 'VLESS');
   });
 
+  test('WARP chain settings round-trip and produce the core JSON', () {
+    final off = AppSettings();
+    expect(off.warpChainEnabled, isFalse);
+    expect(off.effectiveChainStatus, 'off');
+    final offJson = buildHiddifySettingsJson(off);
+    expect(offJson, contains('"chain-status":"off"'));
+    expect(offJson, isNot(contains('"extra-security"')));
+    expect(offJson, isNot(contains('"unblocker"')));
+
+    final unblocker = AppSettings(
+      warpChainEnabled: true,
+      warpChainRole: 'unblocker',
+      warpMode: 'warp_masque',
+    );
+    final restored = AppSettings.fromJson(unblocker.toJson());
+    expect(restored.warpChainEnabled, isTrue);
+    expect(restored.warpChainRole, 'unblocker');
+    expect(restored.warpMode, 'warp_masque');
+    final json = buildHiddifySettingsJson(unblocker);
+    expect(json, contains('"chain-status":"unblocker"'));
+    expect(json, contains('"unblocker":{"mode":"warp_masque"}'));
+    expect(json, isNot(contains('"extra-security"')));
+
+    final extra = AppSettings(
+      warpChainEnabled: true,
+      warpChainRole: 'extra_security',
+      warpMode: 'warp_awg',
+    );
+    final extraJson = buildHiddifySettingsJson(extra);
+    expect(extraJson, contains('"chain-status":"extra_security"'));
+    expect(extraJson, contains('"extra-security":{"mode":"warp_awg"}'));
+    expect(extraJson, isNot(contains('"unblocker"')));
+
+    final bad = AppSettings.fromJson({
+      'warpChainEnabled': true,
+      'warpChainRole': 'unknown',
+      'warpMode': 'unknown',
+    });
+    expect(bad.warpChainRole, 'unblocker');
+    expect(bad.warpMode, 'warp_auto');
+  });
+
+  test('Xray-compatible parsing flag is saved and sent to Hiddify', () {
+    expect(AppSettings().xrayCoreWhenPossible, isFalse);
+    final enabled = AppSettings(xrayCoreWhenPossible: true);
+    expect(AppSettings.fromJson(enabled.toJson()).xrayCoreWhenPossible, isTrue);
+    expect(
+      buildHiddifySettingsJson(enabled),
+      contains('"use-xray-core-when-possible":true'),
+    );
+    expect(
+      buildHiddifySettingsJson(AppSettings()),
+      contains('"use-xray-core-when-possible":false'),
+    );
+  });
+
+  test('extended TLS parameters are validated, saved and sent to Hiddify', () {
+    final settings = AppSettings(
+      tlsFragment: true,
+      tlsFragmentSize: '20-80',
+      tlsFragmentSleep: '10-40',
+      tlsMixedSniCase: false,
+      tlsPadding: true,
+      tlsPaddingSize: '500-700',
+      tlsSpoofEnabled: true,
+      tlsSpoofSni: 'example.com',
+      tlsSpoofMethod: 'fake-ttl',
+      tlsSpoofTtl: 12,
+    );
+    final restored = AppSettings.fromJson(settings.toJson());
+    expect(restored.tlsFragmentSize, '20-80');
+    expect(restored.tlsFragmentSleep, '10-40');
+    expect(restored.tlsMixedSniCase, isFalse);
+    expect(restored.tlsPadding, isTrue);
+    expect(restored.tlsPaddingSize, '500-700');
+    expect(restored.tlsSpoofEnabled, isTrue);
+    expect(restored.tlsSpoofSni, 'example.com');
+    expect(restored.tlsSpoofMethod, 'fake-ttl');
+    expect(restored.tlsSpoofTtl, 12);
+    final json = buildHiddifySettingsJson(settings);
+    expect(json, contains('"enable-fragment":true'));
+    expect(json, contains('"fragment-size":"20-80"'));
+    expect(json, contains('"fragment-sleep":"10-40"'));
+    expect(json, contains('"mixed-sni-case":false'));
+    expect(json, contains('"enable-padding":true'));
+    expect(json, contains('"padding-size":"500-700"'));
+    expect(json, contains('"spoof-sni":"example.com"'));
+    expect(json, contains('"spoof-method":"fake-ttl"'));
+    expect(json, contains('"spoof-ttl":12'));
+
+    // Defaults keep the old behavior: no tls-tricks block until a trick is on.
+    final defaults = buildHiddifySettingsJson(AppSettings());
+    expect(defaults, isNot(contains('"tls-tricks"')));
+    expect(defaults, isNot(contains('"enable-fragment"')));
+
+    expect(normalizeRange('10-100', 'x', max: 60000), '10-100');
+    expect(normalizeRange('5', 'x', max: 60000), '5');
+    expect(normalizeRange('100-10', 'x', max: 60000), 'x');
+    expect(normalizeRange('abc', 'x', max: 60000), 'x');
+    expect(normalizeRange('1-20000', 'x', max: 16000), 'x');
+    final bad = AppSettings.fromJson({
+      'tlsFragmentSize': '100-10',
+      'tlsFragmentSleep': 'abc',
+      'tlsPaddingSize': '99999-100000',
+      'tlsSpoofMethod': 'nope',
+      'tlsSpoofTtl': 999,
+    });
+    expect(bad.tlsFragmentSize, '10-100');
+    expect(bad.tlsFragmentSleep, '50-200');
+    expect(bad.tlsPaddingSize, '1200-1500');
+    expect(bad.tlsSpoofMethod, 'wrong-sequence');
+    expect(bad.tlsSpoofTtl, 8);
+  });
+
+  test('new protocol labels and transport labels are shown', () {
+    expect(protocolLabel('dnstt'), 'DNSTT');
+    expect(protocolLabel('masterdns'), 'MasterDNS');
+    expect(protocolLabel('soar'), 'Soar');
+    expect(protocolLabel('awg'), 'AmneziaWG');
+    expect(protocolLabel('warp'), 'WARP');
+    expect(protocolLabel('gooserelay'), 'GooseRelay');
+    expect(protocolLabel('psiphon'), 'Psiphon');
+    expect(transportLabel('xhttp'), 'XHTTP');
+    expect(transportLabel('mkcp'), 'mKCP');
+    expect(transportLabel('xdrive'), 'XDRIVE');
+    final profile = VpnProfile(
+      id: 'a2',
+      name: 'Test',
+      kind: ProfileKind.clipboard,
+      active: true,
+      rawContent: '',
+      outbounds: [
+        {
+          'type': 'vless',
+          'tag': 'xhttp',
+          'transport': {'type': 'xhttp'},
+        },
+        {
+          'type': 'vless',
+          'tag': 'mkcp',
+          'transport': {'type': 'mkcp'},
+        },
+        {
+          'type': 'vless',
+          'tag': 'xdrive',
+          'transport': {'type': 'xdrive'},
+        },
+      ],
+      endpoints: const [],
+    );
+    expect(profile.nodes.map((n) => n.protocol).toList(), [
+      'VLESS · XHTTP',
+      'VLESS · mKCP',
+      'VLESS · XDRIVE',
+    ]);
+  });
+
+  test(
+    'DNS tunnel hidden helpers are excluded; the visible backend is labeled',
+    () {
+      final profile = VpnProfile(
+        id: 'dns',
+        name: 'DNS tunnels',
+        kind: ProfileKind.clipboard,
+        active: true,
+        rawContent: '',
+        outbounds: [
+          {
+            'type': 'dnstt',
+            'tag': 'my-tunnel§hide§ § 0',
+            'domain': 't.example.com',
+          },
+          {
+            'type': 'socks',
+            'tag': 'my-tunnel § 1',
+            'detour': 'my-tunnel§hide§ § 0',
+            'server': '127.0.0.1',
+            'server_port': 1080,
+          },
+          {'type': 'masterdns', 'tag': 'md § 2', 'domains': 'v.example.com'},
+        ],
+        endpoints: const [],
+      );
+      final nodes = profile.nodes;
+      expect(nodes, hasLength(2));
+      expect(nodes[0].originalTag, 'my-tunnel § 1');
+      expect(nodes[0].type, 'dnstt');
+      expect(nodes[0].protocol, 'DNSTT');
+      expect(nodes[1].type, 'masterdns');
+      expect(nodes[1].protocol, 'MasterDNS');
+      expect(isDnsTunnelType(nodes[0].type), isTrue);
+      expect(isDnsTunnelType('vless'), isFalse);
+      // Hidden helpers are still part of the config sent to the core.
+      final config = buildMergedProfileConfig([profile]);
+      expect(config, contains('§hide§'));
+      expect(config, contains('"type":"dnstt"'));
+      expect(config, contains('"detour":"pdns|my-tunnel§hide§ § 0"'));
+    },
+  );
+
   group('Windows logon auto-connect policy', () {
     VpnProfile profile({required bool withServers}) => VpnProfile(
       id: 'startup',

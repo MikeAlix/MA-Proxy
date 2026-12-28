@@ -2,25 +2,25 @@
 
 A small Windows and Android VPN client built as a thin Flutter UI over
 [Hiddify-core](https://github.com/hiddify/hiddify-core) 6.2.1.
-Version **1.6.0** (Windows and Android). The Android build lives in `android/`
+Version **1.7.0** (Windows and Android). The Android build lives in `android/`
 and `lib/android/`; see the Android section below.
 
 ## Release artifacts
 
 Prebuilt files are in `dist/`:
 
-- `MA-Proxy-portable-win64.zip` — portable Windows build 1.6.0 (unpack anywhere;
+- `MA-Proxy-portable-win64.zip` — portable Windows build 1.7.0 (unpack anywhere;
   data stays in `portable_data` next to `MAProxy.exe`).
-- `RELEASE-1.6.0.md` — SHA-256 hashes, installation notes and Windows changes.
-- `MA-Proxy-android-1.6.0-arm64.apk` — **primary/recommended compact build** for 64-bit ARM phones
+- `RELEASE-1.7.0.md` — SHA-256 hashes, installation notes and Windows changes.
+- `MA-Proxy-android-1.7.0-arm64.apk` — **primary/recommended compact build** for 64-bit ARM phones
   (Realme GT Master Edition, Xiaomi/Redmi/Poco, Samsung Galaxy; Android 7.0+):
   native libraries are compressed in the APK and extracted at install time; the
   download is only about 58 MB.
-- `MA-Proxy-android-1.6.0-arm64-uncompressed.apk` — optional larger arm64 build
+- `MA-Proxy-android-1.7.0-arm64-uncompressed.apk` — optional larger arm64 build
   (about 158 MB) with native libraries stored uncompressed for a faster first start.
-- `MA-Proxy-android-1.6.0-universal.apk` — one APK for 64-bit and 32-bit ARM
+- `MA-Proxy-android-1.7.0-universal.apk` — one APK for 64-bit and 32-bit ARM
   phones (smaller download; native libraries are extracted on install).
-- `RELEASE-ANDROID-1.6.0.md` — Android changes, install guide and hashes.
+- `RELEASE-ANDROID-1.7.0.md` — Android changes, install guide and hashes.
 - `install-android.bat` — optional ADB installer helper (needs USB debugging).
 
 The earlier 1.2.0 Android APK was tested on an Android 11 x86_64 emulator build with
@@ -63,6 +63,23 @@ need a run on the phone (see the release notes).
   network, per-node delay/speed, last check and subscription retry state.
   Real download probing uses Hiddify SpeedTest (`speed.cloudflare.com`); URL
   availability checks use the configured Russian address only.
+- Engine & compatibility settings:
+  - WARP chain: optional `extra_security` or `unblocker` hop using a free
+    Cloudflare WARP account registered by the core; modes `warp_auto`, `warp`
+    (WireGuard), `warp_awg` (AmneziaWG) and `warp_masque`. `unblocker` is the
+    recommended role for the bridge topology (route-01 keeps its RU-direct
+    routing); `extra_security` hides destinations from route-01.
+  - Xray-compatible parsing flag (`use-xray-core-when-possible`).
+  - Extended TLS tricks: fragment size/sleep, mixed-case SNI, ClientHello
+    padding with size range, SNI spoof with method (wrong-sequence,
+    wrong-checksum, wrong-ack, wrong-md5, wrong-timestamp, fake-ttl) and TTL.
+  - Protocol labels for DNSTT, MasterDNS, Soar, AmneziaWG, WARP, GooseRelay,
+    Psiphon, Sudoku; transport suffixes for VLESS · XHTTP/mKCP/XDRIVE.
+  - DNS tunnel preparation: DNSTT/MasterDNS/Soar hidden helpers are excluded
+    from the selectable node list, the visible backend is labeled as the tunnel,
+    and a manual emergency selector is available in Settings. DNS tunnels are
+    excluded from the normal auto-quality ranking while any ordinary node has a
+    working URL-test delay, but remain the fallback when none does.
 - Manual ping check ("Проверить пинг" on the Servers tab) re-tests all servers
   of the active subscriptions.
 - Russian domains direct, everything else through the selected proxy, or
@@ -185,7 +202,7 @@ flutter build apk --release --target-platform android-arm64,android-arm
 With `MA_ABI=arm64`, AGP also keeps only the arm64 Hiddify-core library (the AAR
 ships arm64-v8a, armeabi-v7a, x86 and x86_64; `MA_ABI` selects/excludes them).
 Gradle output: `build/app/outputs/flutter-apk/app-release.apk` (not split-per-abi,
-so the versionCode is a normal `2000 + build number`, here 2016 for 1.6.0).
+so the versionCode is a normal `2000 + build number`, here 2017 for 1.7.0).
 
 AGP 9 writes v2/v3 signatures only. The release script `..\scripts\build-android.ps1`
 then re-signs each APK with `apksigner` using the same `key.properties` keystore to add
@@ -204,8 +221,8 @@ the JAR (v1) signature while preserving v2/v3, and verifies all schemes plus
   keystore without an update migration plan; for a new store channel use Play App Signing.
 - APKs are signed with JAR (v1) + v2 + v3. Modern Android only needs v2+, but OEM
   installers/security scanners (ColorOS/realme UI) are happiest with all three.
-- `versionCode = 2000 + build number` (2016 for 1.6.0) so it upgrades over 1.5.1
-  (2015), 1.5.0 (2014), 1.4.2 (2013), 1.4.1 (2012), 1.4.0 (2011), 1.3.2 (2010), 1.3.1 (2009), 1.3.0 (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
+- `versionCode = 2000 + build number` (2017 for 1.7.0) so it upgrades over 1.6.0
+  (2016), 1.5.1 (2015), 1.5.0 (2014), 1.4.2 (2013), 1.4.1 (2012), 1.4.0 (2011), 1.3.2 (2010), 1.3.1 (2009), 1.3.0 (2008), 1.2.2 (2007), 1.2.1 (2006), 1.2.0 (2005), 1.1.2
   (2004), 1.1.1 (2003) and the old
   split-per-abi 1.1.0 packages (2002 arm64 / 1002 armv7).
 - Android rendering uses Skia (`io.flutter.embedding.android.EnableImpeller=false`):
