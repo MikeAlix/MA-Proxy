@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
-import '../core_engine.dart';
+import '../core/core_contract.dart';
 import '../l10n.dart';
 import 'theme.dart';
 

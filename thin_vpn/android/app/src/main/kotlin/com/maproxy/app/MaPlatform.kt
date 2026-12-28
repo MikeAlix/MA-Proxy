@@ -19,6 +19,7 @@ import com.hiddify.core.AutoRedirectSession
 import com.hiddify.core.BridgeOptions
 import com.hiddify.core.BridgeSession
 import com.hiddify.core.ConnectionOwner
+import com.hiddify.core.DNSModeDisabled
 import com.hiddify.core.InterfaceTypeCellular
 import com.hiddify.core.InterfaceTypeEthernet
 import com.hiddify.core.InterfaceTypeOther
@@ -81,7 +82,27 @@ object MaPlatform : PlatformInterface {
     override fun openTun(options: TunOptions): Int {
         val service = MaVpnService.instance
             ?: error("android: VPN service is not running (no VpnService for the TUN)")
-        return service.openTun(options)
+        fun route(value: RoutePrefix): MaRoute = MaRoute(value.address, value.prefix)
+        val tunnel = MaTunnelConfig(
+            mtu = options.mtu,
+            inet4Address = options.inet4Address.map(::route),
+            inet6Address = options.inet6Address.map(::route),
+            useDns = options.dnsMode != DNSModeDisabled,
+            dnsServerAddress = options.dnsServerAddress,
+            autoRoute = options.autoRoute,
+            inet4RouteAddress = options.inet4RouteAddress.map(::route),
+            inet6RouteAddress = options.inet6RouteAddress.map(::route),
+            inet4RouteExcludeAddress = options.inet4RouteExcludeAddress.map(::route),
+            inet6RouteExcludeAddress = options.inet6RouteExcludeAddress.map(::route),
+            inet4RouteRange = options.inet4RouteRange.map(::route),
+            inet6RouteRange = options.inet6RouteRange.map(::route),
+            includePackage = options.includePackage,
+            excludePackage = options.excludePackage,
+            httpProxyEnabled = options.httpProxyEnabled,
+            httpProxyServer = options.httpProxyServer,
+            httpProxyServerPort = options.httpProxyServerPort,
+        )
+        return service.openTun(tunnel)
     }
 
     override fun autoDetectInterfaceControl(fd: Int) {

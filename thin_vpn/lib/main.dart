@@ -79,8 +79,7 @@ Future<void> main(List<String> args) async {
   // through ShellExecute "runas" once. Only try once: a restricted environment
   // can start even the elevated copy with the same restricted token.
   const elevationFlag = '--elevation-attempted';
-  if (!elevated &&
-      !args.contains(elevationFlag)) {
+  if (!elevated && !args.contains(elevationFlag)) {
     final launched = await WindowsElevation.relaunchElevated([
       ...args,
       elevationFlag,
@@ -123,7 +122,7 @@ Future<void> main(List<String> args) async {
 }
 
 /// Android entrypoint: no window manager, tray, single-instance lock or elevation.
-/// The in-process Hiddify core and the foreground VpnService are driven by
+/// The in-process core and the foreground VpnService are driven by
 /// [AndroidCoreEngine]; the battery-optimization prompt is shown once after the
 /// first frame; events from the VPN service (notification Disconnect / system
 /// revoke) become a normal disconnect so the UI settles instead of auto-recovering.
@@ -162,7 +161,8 @@ Future<void> _runAndroid() async {
       // The system started our service for Always-on VPN while the UI session
       // was already alive; bring the connection up from here.
       final hasNodes = controller.activeProfiles.any(
-        (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+        (profile) =>
+            profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
       );
       if (hasNodes && controller.status == VpnStatus.disconnected) {
         unawaited(controller.connect());
@@ -170,11 +170,13 @@ Future<void> _runAndroid() async {
     }
   });
   final uiActive = ValueNotifier<bool>(true);
-  runApp(MaProxyApp(
-    controller: controller,
-    uiActive: uiActive,
-    navigatorKey: navigatorKey,
-  ));
+  runApp(
+    MaProxyApp(
+      controller: controller,
+      uiActive: uiActive,
+      navigatorKey: navigatorKey,
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     // The Navigator's own context has no Navigator ancestor for showDialog; its
     // Overlay's context does (standard navigatorKey.currentState.overlay.context).
@@ -182,10 +184,12 @@ Future<void> _runAndroid() async {
     if (context != null) {
       // First-launch prompt (RU/EN) to exempt MA Proxy from battery optimization;
       // Android may otherwise stop the background process and drop the VPN.
-      unawaited(maybeShowBatteryOptimizationPrompt(
-        context,
-        language: controller.settings.language,
-      ));
+      unawaited(
+        maybeShowBatteryOptimizationPrompt(
+          context,
+          language: controller.settings.language,
+        ),
+      );
     }
     if (adopted) return;
     // The OS killed the process (or the foreground service) while the user
@@ -194,7 +198,8 @@ Future<void> _runAndroid() async {
     try {
       final desired = await AndroidBridge.getDesiredConnected();
       final hasNodes = controller.activeProfiles.any(
-        (profile) => profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
+        (profile) =>
+            profile.outbounds.isNotEmpty || profile.endpoints.isNotEmpty,
       );
       if ((desired || controller.androidAlwaysOnVpn) &&
           hasNodes &&
@@ -205,7 +210,8 @@ Future<void> _runAndroid() async {
   });
 }
 
-Future<RandomAccessFile?> _acquireSingleInstance(AppPaths paths) async {  RandomAccessFile? file;
+Future<RandomAccessFile?> _acquireSingleInstance(AppPaths paths) async {
+  RandomAccessFile? file;
   try {
     await paths.lockFile.parent.create(recursive: true);
     file = await paths.lockFile.open(mode: FileMode.write);
@@ -396,7 +402,9 @@ class _AppHost with WindowListener {
       await _tray?.dispose().timeout(const Duration(seconds: 3));
     } catch (_) {}
     try {
-      await windowManager.setPreventClose(false).timeout(const Duration(seconds: 2));
+      await windowManager
+          .setPreventClose(false)
+          .timeout(const Duration(seconds: 2));
     } catch (_) {}
     try {
       // Close the window the normal way (same path as the title-bar X): the

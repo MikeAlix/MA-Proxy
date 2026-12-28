@@ -1,17 +1,5 @@
-import 'dart:convert';
-
 /// Where a subscription came from.  Kept only for display and refresh logic.
 enum ProfileKind { url, file, clipboard }
-
-const _nonProxyTypes = <String>{
-  'selector',
-  'urltest',
-  'direct',
-  'block',
-  'dns',
-  'custom',
-  'load-balancer',
-};
 
 /// Remove Hiddify's internal disambiguation markers from a node tag for the UI.
 String cleanDisplayTag(String tag) {
@@ -76,19 +64,6 @@ List<Map<String, dynamic>> _maps(dynamic value) {
   ];
 }
 
-/// The proxy outbounds of a parsed sing-box config.  Provider selector and
-/// urltest groups are dropped: Hiddify-core builds its own automatic groups.
-List<Map<String, dynamic>> leafOutboundsFromConfig(Map<String, dynamic> config) {
-  return [
-    for (final outbound in _maps(config['outbounds']))
-      if (!_nonProxyTypes.contains(outbound['type'])) outbound,
-  ];
-}
-
-List<Map<String, dynamic>> endpointsFromConfig(Map<String, dynamic> config) {
-  return _maps(config['endpoints']);
-}
-
 class VpnNode {
   VpnNode({
     required this.profileId,
@@ -108,7 +83,8 @@ class VpnNode {
   String get protocol => protocolLabel(type);
 }
 
-String internalTagFor(String profileId, String originalTag) => 'p$profileId|$originalTag';
+String internalTagFor(String profileId, String originalTag) =>
+    'p$profileId|$originalTag';
 
 class VpnProfile {
   VpnProfile({
@@ -167,17 +143,17 @@ class VpnProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'kind': kind.name,
-        if (url != null) 'url': url,
-        'active': active,
-        'rawContent': rawContent,
-        'outbounds': outbounds,
-        'endpoints': endpoints,
-        if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
-        if (lastError != null) 'lastError': lastError,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    if (url != null) 'url': url,
+    'active': active,
+    'rawContent': rawContent,
+    'outbounds': outbounds,
+    'endpoints': endpoints,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+    if (lastError != null) 'lastError': lastError,
+  };
 
   static VpnProfile fromJson(Map<String, dynamic> json) {
     final kindName = json['kind']?.toString() ?? 'clipboard';
@@ -198,34 +174,4 @@ class VpnProfile {
       lastError: json['lastError']?.toString(),
     );
   }
-}
-
-/// The merged profile Hiddify-core is asked to run.  It contains only
-/// outbounds and endpoints; Hiddify-core adds DNS, routes, TUN and the auto
-/// selection groups from its own options.
-String buildMergedProfileConfig(Iterable<VpnProfile> activeProfiles) {
-  final outbounds = <Map<String, dynamic>>[];
-  final endpoints = <Map<String, dynamic>>[];
-  for (final profile in activeProfiles) {
-    final localTags = <String, String>{};
-    for (final outbound in [...profile.outbounds, ...profile.endpoints]) {
-      final tag = outbound['tag'];
-      if (tag is String) localTags[tag] = internalTagFor(profile.id, tag);
-    }
-    for (final source in [profile.outbounds, profile.endpoints]) {
-      for (final item in source) {
-        final tag = item['tag'];
-        if (tag is! String) continue;
-        final copy = Map<String, dynamic>.from(item);
-        copy['tag'] = localTags[tag]!;
-        final detour = copy['detour'];
-        if (detour is String) copy['detour'] = localTags[detour] ?? detour;
-        (source == profile.outbounds ? outbounds : endpoints).add(copy);
-      }
-    }
-  }
-  return jsonEncode({
-    'outbounds': outbounds,
-    'endpoints': endpoints,
-  });
 }

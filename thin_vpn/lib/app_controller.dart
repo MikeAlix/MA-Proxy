@@ -6,13 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
-import 'android/android_core_engine.dart';
 import 'android/android_bridge.dart';
 import 'app_paths.dart';
 import 'auto_select_policy.dart';
-import 'core_engine.dart';
-import 'hiddify/generated/v2/hcore/hcore.pb.dart';
-import 'hiddify_settings.dart';
+import 'core/core_contract.dart';
+import 'core/core_factory.dart';
+import 'settings.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'profile_store.dart';
@@ -30,17 +29,17 @@ class _StartWaiter {
   bool starting = false;
   bool done = false;
 
-  void onStatus(CoreInfoResponse status) {
+  void onStatus(CoreStatus status) {
     if (done) return;
     switch (status.coreState) {
-      case CoreStates.STARTING:
+      case CoreState.starting:
         starting = true;
-      case CoreStates.STARTED:
-      case CoreStates.WAITING:
-      case CoreStates.NO_AVAILABLE_PROXIES:
-      case CoreStates.HOT_RELOADING:
+      case CoreState.started:
+      case CoreState.waiting:
+      case CoreState.noAvailableProxies:
+      case CoreState.hotReloading:
         _completeSuccess();
-      case CoreStates.STOPPED:
+      case CoreState.stopped:
         if (starting) {
           _completeError(
             CoreException(
@@ -49,7 +48,7 @@ class _StartWaiter {
             ),
           );
         }
-      case CoreStates.STOPPING:
+      case CoreState.stopping:
         break;
       default:
         break;
@@ -74,25 +73,26 @@ class _StartWaiter {
 }
 
 class AppController extends ChangeNotifier {
-  AppController(this.paths, {this.headlessSession = false})
-      : store = ProfileStore(paths.profilesFile) {
-    // Windows/Linux/macOS: the engine is a separate core process.
-    // Android: one in-process Hiddify core behind the same CoreEngine surface,
-    // with the foreground VpnService supplying the TUN.
+  AppController(
+    this.paths, {
+    this.headlessSession = false,
+    CoreBackend? coreBackend,
+  }) : store = ProfileStore(paths.profilesFile) {
+    // The controller knows only CoreBackend.  The factory is the single place
+    // that chooses an engine adapter (and a test can inject a fake).
     final locale = () => L(languageFromCode(settings.language));
-    engine = Platform.isAndroid
-        ? AndroidCoreEngine(paths, l10n: locale)
-        : CoreEngine(paths, l10n: locale);
+    engine = coreBackend ?? createCoreBackend(paths, l10n: locale);
   }
 
   final AppPaths paths;
+
   /// True for the headless Always-on VPN session started by the system (no UI).
   /// Such a session must never tear down a working tunnel just because an
   /// auto-update changed server nodes: restarting a foreground service from
   /// the background is restricted on Android 12+, so the new nodes simply
   /// apply on the next normal reconnect.
   final bool headlessSession;
-  late final CoreEngine engine;
+  late final CoreBackend engine;
   final ProfileStore store;
 
   /// Whether MA Proxy runs on Android (native VPN service, package allowlist,
@@ -101,8 +101,8 @@ class AppController extends ChangeNotifier {
 
   AppSettings settings = AppSettings();
   VpnStatus status = VpnStatus.disconnected;
-  CoreStates coreState = CoreStates.STOPPED;
-  CoreStates _previousCoreState = CoreStates.STOPPED;
+  CoreState coreState = CoreState.stopped;
+  CoreState _previousCoreState = CoreState.stopped;
   String? lastError;
   String? autostartError;
 
@@ -110,27 +110,32 @@ class AppController extends ChangeNotifier {
   final Map<String, VpnNode> _nodeByTag = {};
   final Map<String, int> _delays = {};
   final Map<String, String> _typeLabels = {};
-  final Map<String, OutboundGroup> _groups = {};
+  CoreAutoGroup? _autoGroup;
 
   bool autoMode = true;
   String? manualNodeTag;
   bool noAvailableProxies = false;
+
   /// Traffic snapshot shown in the UI.  Updated every two seconds (and once
   /// shortly after connecting) together with [downlinkSpeed] and
   /// [uplinkSpeed], so the numbers are fresh but still calm.
-  SystemInfo? systemInfo;
+  CoreTrafficInfo? systemInfo;
+
   /// Smoothed channel speed in bytes per second (exponential average of the
   /// last 2-second core byte-counter deltas).
   int downlinkSpeed = 0;
   int uplinkSpeed = 0;
+
   /// Android background-reliability state (always "ready" on other platforms).
   bool androidBatteryExempt = true;
   bool androidNotificationsEnabled = true;
+
   /// Android system Always-on VPN: the OS can (re)start MA Proxy's service;
   /// the app starts a headless session and connects automatically.
   bool androidAlwaysOnVpn = false;
   bool get androidBackgroundReady =>
-      !Platform.isAndroid || (androidBatteryExempt && androidNotificationsEnabled);
+      !Platform.isAndroid ||
+      (androidBatteryExempt && androidNotificationsEnabled);
   static const _trafficInterval = Duration(seconds: 2);
   static const _trafficFirstSnapshotDelay = Duration(milliseconds: 1200);
   bool isTestingPings = false;
@@ -143,17 +148,16 @@ class AppController extends ChangeNotifier {
   bool _healthCheckRunning = false;
   bool _recovering = false;
   bool _recoveryScheduled = false;
-  SystemInfo? _latestSystemInfo;
+  CoreTrafficInfo? _latestSystemInfo;
   int? _snapshotDown;
   int? _snapshotUp;
   DateTime? _snapshotAt;
   bool _settingsDirty = true;
   bool _initialized = false;
 
-  StreamSubscription<CoreInfoResponse>? _statusSub;
-  StreamSubscription<OutboundGroupList>? _groupsSub;
-  StreamSubscription<OutboundGroupList>? _mainGroupsSub;
-  StreamSubscription<SystemInfo>? _systemSub;
+  StreamSubscription<CoreStatus>? _statusSub;
+  StreamSubscription<CoreAutoGroup>? _autoGroupSub;
+  StreamSubscription<CoreTrafficInfo>? _systemSub;
   final List<_StartWaiter> _startWaiters = [];
   Future<void> _lifecycle = Future<void>.value();
   Timer? _trafficTimer;
@@ -307,7 +311,10 @@ class AppController extends ChangeNotifier {
 
   Future<void> _saveSettings() async {
     await paths.settingsFile.parent.create(recursive: true);
-    await paths.settingsFile.writeAsString(jsonEncode(settings.toJson()), flush: true);
+    await paths.settingsFile.writeAsString(
+      jsonEncode(settings.toJson()),
+      flush: true,
+    );
   }
 
   Future<void> _applyAutostart() async {
@@ -336,7 +343,8 @@ class AppController extends ChangeNotifier {
       final detail = WindowsAutostart.lastError;
       if (ok) {
         autostartError = null;
-      } else if (WindowsAutostart.lastFailure == AutostartFailure.accessDenied) {
+      } else if (WindowsAutostart.lastFailure ==
+          AutostartFailure.accessDenied) {
         autostartError = l.autostartAccessDenied;
       } else if (detail == null || detail.isEmpty) {
         autostartError = l.autostartFailed;
@@ -363,7 +371,8 @@ class AppController extends ChangeNotifier {
   }
 
   bool get isConnected => status == VpnStatus.connected;
-  bool get isBusy => status == VpnStatus.connecting || status == VpnStatus.disconnecting;
+  bool get isBusy =>
+      status == VpnStatus.connecting || status == VpnStatus.disconnecting;
   String get networkType => _networkType;
   bool get isCellularNetwork =>
       Platform.isAndroid && _networkType == 'cellular';
@@ -372,10 +381,9 @@ class AppController extends ChangeNotifier {
   int? downloadSpeedFor(String tag) => _downloadSpeeds[tag];
   DateTime? get lastQualityRoundAt => _lastQualityRoundAt;
   Set<String> get _udpOnlyNodeTags => {
-        for (final node in nodes)
-          if (udpOnlyProtocols.contains(node.type.toLowerCase()))
-            node.internalTag,
-      };
+    for (final node in nodes)
+      if (udpOnlyProtocols.contains(node.type.toLowerCase())) node.internalTag,
+  };
 
   VpnNode? get automaticBestNode => _nodeByTag[_autoBestTag()];
   VpnNode? get manualNode => _nodeByTag[manualNodeTag];
@@ -383,16 +391,10 @@ class AppController extends ChangeNotifier {
   String? _autoBestTag() {
     final chosen = _autoSelectedTag;
     if (chosen != null && _nodeByTag.containsKey(chosen)) return chosen;
-    final lowest = _groups['lowest'];
-    if (lowest != null && lowest.selected.isNotEmpty) return lowest.selected;
-    final balance = _groups['balance'];
-    if (balance != null && balance.selected.isNotEmpty) return balance.selected;
-    final select = _groups['select'];
-    final selected = select?.selected;
-    if (selected != null && selected.isNotEmpty && selected != 'lowest' && selected != 'balance') {
-      return selected;
-    }
-    return null;
+    // The adapter resolves Hiddify's `lowest`/`balance`/`select` fallbacks into
+    // one neutral selectedTag; no Hiddify group names live in this file.
+    final selected = _autoGroup?.selectedTag;
+    return selected == null || selected.isEmpty ? null : selected;
   }
 
   int? delayFor(String tag) {
@@ -408,7 +410,8 @@ class AppController extends ChangeNotifier {
     if (_statusSub == null) {
       _statusSub = engine.watchCoreInfo().listen(
         _onCoreInfo,
-        onError: (Object error, StackTrace stack) => _onStatusStreamError(error),
+        onError: (Object error, StackTrace stack) =>
+            _onStatusStreamError(error),
         cancelOnError: false,
       );
     }
@@ -431,7 +434,7 @@ class AppController extends ChangeNotifier {
   Future<void> _ensureSettingsApplied() async {
     if (!_settingsDirty) return;
     final current = engine;
-    if (current is AndroidCoreEngine) {
+    if (current is AndroidCoreBackend) {
       // Per-app allowlist (packages) + notification language go to the native
       // bridge; the core JSON below carries the region/DNS policy only.
       await current.configureAndroid(
@@ -441,20 +444,19 @@ class AppController extends ChangeNotifier {
         language: settings.language,
       );
     }
-    await engine.applySettings(buildHiddifySettingsJson(settings));
+    await engine.applySettings(settings);
     _settingsDirty = false;
   }
 
-  Future<void> _startAndWait(String config, String name) async {
+  Future<void> _startAndWait(List<VpnProfile> profiles, String name) async {
     final waiter = _StartWaiter(_l);
     _startWaiters.add(waiter);
     try {
-      final response = await engine.start(config, name);
-      final type = response.messageType;
-      if (type != MessageType.EMPTY && type != MessageType.ALREADY_STARTED) {
+      final response = await engine.start(profiles, name);
+      if (!response.accepted) {
         throw CoreException(
           _l.errorStartVpn,
-          response.message.isEmpty ? type.name : response.message,
+          response.message.isEmpty ? _l.errorConnectFailed : response.message,
         );
       }
       if (!waiter.done && _isRunningState(coreState)) {
@@ -466,11 +468,11 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  bool _isRunningState(CoreStates state) =>
-      state == CoreStates.STARTED ||
-      state == CoreStates.WAITING ||
-      state == CoreStates.NO_AVAILABLE_PROXIES ||
-      state == CoreStates.HOT_RELOADING;
+  bool _isRunningState(CoreState state) =>
+      state == CoreState.started ||
+      state == CoreState.waiting ||
+      state == CoreState.noAvailableProxies ||
+      state == CoreState.hotReloading;
 
   Future<void> connect() => _enqueue(() => _connect());
 
@@ -478,11 +480,11 @@ class AppController extends ChangeNotifier {
   /// its autostart task.  Manual launches never call this method.
   Future<void> autoConnectAfterWindowsLogon() async {
     bool eligible() => shouldAutoConnectAtWindowsStartup(
-          launchedByAutostart: true,
-          isWindows: Platform.isWindows,
-          autoStartEnabled: settings.autoStart,
-          activeProfiles: activeProfiles,
-        );
+      launchedByAutostart: true,
+      isWindows: Platform.isWindows,
+      autoStartEnabled: settings.autoStart,
+      activeProfiles: activeProfiles,
+    );
     if (!eligible()) return;
     // Let the tray, window manager and network stack settle after logon.
     await Future<void>.delayed(const Duration(seconds: 2));
@@ -497,7 +499,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _connect({bool force = false}) async {
-    if (!force && (status == VpnStatus.connected || status == VpnStatus.connecting)) {
+    if (!force &&
+        (status == VpnStatus.connected || status == VpnStatus.connecting)) {
       return;
     }
     if (activeProfiles.isEmpty) {
@@ -532,9 +535,8 @@ class AppController extends ChangeNotifier {
       }
       await _ensureEngine();
       await _ensureSettingsApplied();
-      final config = buildMergedProfileConfig(active);
       final name = active.length == 1 ? active.first.name : _l.allSubscriptions;
-      await _startAndWait(config, name);
+      await _startAndWait(active, name);
       if (status == VpnStatus.error) {
         throw CoreException(lastError ?? _l.errorConnectFailed);
       }
@@ -559,9 +561,9 @@ class AppController extends ChangeNotifier {
       lastError = _isPrivilegeError(exception.detail)
           ? _l.errorNeedAdmin
           : exception.message +
-              (exception.detail == null || exception.detail!.isEmpty
-                  ? ''
-                  : ': ${exception.detail}');
+                (exception.detail == null || exception.detail!.isEmpty
+                    ? ''
+                    : ': ${exception.detail}');
       noAvailableProxies = false;
       notifyListeners();
       rethrow;
@@ -613,14 +615,14 @@ class AppController extends ChangeNotifier {
   /// was recreated (activity destroyed while the foreground service kept the
   /// tunnel up).  Returns true when the existing connection was adopted.
   Future<bool> tryAdoptRunningVpn() async {
-    if (!Platform.isAndroid || engine is! AndroidCoreEngine) return false;
-    final attached = await (engine as AndroidCoreEngine).attachIfRunning();
+    if (!Platform.isAndroid || engine is! AndroidCoreBackend) return false;
+    final attached = await (engine as AndroidCoreBackend).attachIfRunning();
     if (!attached) return false;
     status = VpnStatus.connected;
     lastError = null;
     noAvailableProxies = false;
-    coreState = CoreStates.STARTED;
-    _previousCoreState = CoreStates.STARTED;
+    coreState = CoreState.started;
+    _previousCoreState = CoreState.started;
     _clearTraffic();
     _ensureRuntimeListeners();
     _startTrafficTimer();
@@ -671,13 +673,13 @@ class AppController extends ChangeNotifier {
     try {
       await engine.shutdown();
     } catch (_) {}
-    coreState = CoreStates.STOPPED;
-    _previousCoreState = CoreStates.STOPPED;
+    coreState = CoreState.stopped;
+    _previousCoreState = CoreState.stopped;
     _settingsDirty = true;
     noAvailableProxies = false;
     systemInfo = null;
     _clearTraffic();
-    _groups.clear();
+    _autoGroup = null;
     _delays.clear();
     _typeLabels.clear();
   }
@@ -722,7 +724,7 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  void _onCoreInfo(CoreInfoResponse info) {
+  void _onCoreInfo(CoreStatus info) {
     final previousState = _previousCoreState;
     _previousCoreState = info.coreState;
     coreState = info.coreState;
@@ -734,37 +736,41 @@ class AppController extends ChangeNotifier {
         status == VpnStatus.connected ||
         status == VpnStatus.disconnecting) {
       switch (info.coreState) {
-        case CoreStates.STARTING:
-          if (status != VpnStatus.connected && status != VpnStatus.disconnecting) {
+        case CoreState.starting:
+          if (status != VpnStatus.connected &&
+              status != VpnStatus.disconnecting) {
             status = VpnStatus.connecting;
           }
-        case CoreStates.STARTED:
-        case CoreStates.WAITING:
-        case CoreStates.NO_AVAILABLE_PROXIES:
-        case CoreStates.HOT_RELOADING:
-          if (status != VpnStatus.connected && status != VpnStatus.disconnecting) {
+        case CoreState.started:
+        case CoreState.waiting:
+        case CoreState.noAvailableProxies:
+        case CoreState.hotReloading:
+          if (status != VpnStatus.connected &&
+              status != VpnStatus.disconnecting) {
             status = VpnStatus.connected;
             lastError = null;
           }
-          noAvailableProxies = info.coreState == CoreStates.NO_AVAILABLE_PROXIES &&
+          noAvailableProxies =
+              info.coreState == CoreState.noAvailableProxies &&
               status == VpnStatus.connected;
           if (status == VpnStatus.connected) _ensureRuntimeListeners();
-        case CoreStates.STOPPING:
+        case CoreState.stopping:
           if (status == VpnStatus.connected) {
             status = VpnStatus.connecting;
             _scheduleRecovery(_l.errorCoreStopped);
           }
-        case CoreStates.STOPPED:
+        case CoreState.stopped:
           noAvailableProxies = false;
           if (status == VpnStatus.connected) {
             status = VpnStatus.connecting;
             lastError = null;
             _scheduleRecovery(_l.errorCoreStopped);
           } else if (status == VpnStatus.connecting &&
-              previousState == CoreStates.STARTING) {
+              previousState == CoreState.starting) {
             // The start waiter receives the core's message; _connect() then
             // moves to the error state and tears the core down.
-          } else if (status != VpnStatus.error && status != VpnStatus.connecting) {
+          } else if (status != VpnStatus.error &&
+              status != VpnStatus.connecting) {
             status = VpnStatus.disconnected;
           }
           _cancelRuntimeListeners();
@@ -786,13 +792,13 @@ class AppController extends ChangeNotifier {
     _stopWatchdog();
     _stopTrafficTimer();
     _cancelRuntimeListeners();
-    coreState = CoreStates.STOPPED;
-    _previousCoreState = CoreStates.STOPPED;
+    coreState = CoreState.stopped;
+    _previousCoreState = CoreState.stopped;
     _settingsDirty = true;
     noAvailableProxies = false;
     systemInfo = null;
     _clearTraffic();
-    _groups.clear();
+    _autoGroup = null;
     _delays.clear();
     _typeLabels.clear();
     final wasConnected = status == VpnStatus.connected;
@@ -815,15 +821,9 @@ class AppController extends ChangeNotifier {
   }
 
   void _ensureRuntimeListeners() {
-    if (_groupsSub == null) {
-      _groupsSub = engine.watchGroups().listen(
-        _onGroupList,
-        onError: (Object _, StackTrace __) {},
-      );
-    }
-    if (_mainGroupsSub == null) {
-      _mainGroupsSub = engine.watchMainGroups().listen(
-        _onGroupList,
+    if (_autoGroupSub == null) {
+      _autoGroupSub = engine.watchAutoGroup().listen(
+        _onAutoGroup,
         onError: (Object _, StackTrace __) {},
       );
     }
@@ -843,7 +843,7 @@ class AppController extends ChangeNotifier {
   /// the real channel load (a 2 Mbit/s stream reads ~250 KB/s) while avoiding
   /// the per-event jitter of the raw counters.  A first snapshot 1.2 s after
   /// connecting avoids an empty card.
-  void _onSystemInfo(SystemInfo info) {
+  void _onSystemInfo(CoreTrafficInfo info) {
     _latestSystemInfo = info;
     if (_snapshotAt == null) {
       _snapshotDown = info.downlinkTotal.toInt();
@@ -958,25 +958,30 @@ class AppController extends ChangeNotifier {
   void _scheduleRecovery(String message) {
     if (_recovering || _recoveryScheduled) return;
     _recoveryScheduled = true;
-    unawaited(_enqueue(() async {
-      if (_recovering) {
-        _recoveryScheduled = false;
-        return;
-      }
-      _recovering = true;
-      try {
-        if (status == VpnStatus.disconnected && !engine.hasProcess) return;
-        await _shutdownCore();
-        if (status == VpnStatus.disconnected) return;
-        status = VpnStatus.connecting;
-        lastError = null;
-        notifyListeners();
-        await _recoverConnect(message, initialDelay: const Duration(milliseconds: 800));
-      } finally {
-        _recovering = false;
-        _recoveryScheduled = false;
-      }
-    }));
+    unawaited(
+      _enqueue(() async {
+        if (_recovering) {
+          _recoveryScheduled = false;
+          return;
+        }
+        _recovering = true;
+        try {
+          if (status == VpnStatus.disconnected && !engine.hasProcess) return;
+          await _shutdownCore();
+          if (status == VpnStatus.disconnected) return;
+          status = VpnStatus.connecting;
+          lastError = null;
+          notifyListeners();
+          await _recoverConnect(
+            message,
+            initialDelay: const Duration(milliseconds: 800),
+          );
+        } finally {
+          _recovering = false;
+          _recoveryScheduled = false;
+        }
+      }),
+    );
   }
 
   Future<void> _recoverConnect(
@@ -1063,34 +1068,31 @@ class AppController extends ChangeNotifier {
     _qualityTimer = null;
     _downloadSpeeds.clear();
     _lastQualityRoundAt = null;
-    unawaited(_groupsSub?.cancel());
-    unawaited(_mainGroupsSub?.cancel());
+    unawaited(_autoGroupSub?.cancel());
     unawaited(_systemSub?.cancel());
-    _groupsSub = null;
-    _mainGroupsSub = null;
+    _autoGroupSub = null;
     _systemSub = null;
+    _autoGroup = null;
   }
 
-  void _onGroupList(OutboundGroupList list) {
-    for (final group in list.items) {
-      _groups[group.tag] = group;
-      for (final item in group.items) {
-        final tag = item.tag;
-        if (tag.isEmpty) continue;
-        if (item.type.isNotEmpty) _typeLabels[tag] = item.type;
-        if (item.urlTestDelay > 0 && item.urlTestDelay < autoBestMaxDelayMs) {
-          _delays[tag] = item.urlTestDelay;
+  void _onAutoGroup(CoreAutoGroup group) {
+    _autoGroup = group;
+    for (final item in group.items) {
+      final tag = item.tag;
+      if (tag.isEmpty) continue;
+      if (item.type.isNotEmpty) _typeLabels[tag] = item.type;
+      if (item.urlTestDelay > 0 && item.urlTestDelay < autoBestMaxDelayMs) {
+        _delays[tag] = item.urlTestDelay;
+      } else {
+        _delays.remove(tag);
+      }
+      // Real transfer results are fresh only while not cached from an earlier
+      // run and not still queued/running.
+      if (!item.downloadTesting && !item.downloadQueued) {
+        if (!item.downloadSpeedCached && item.downloadSpeed > 0) {
+          _downloadSpeeds[tag] = item.downloadSpeed;
         } else {
-          _delays.remove(tag);
-        }
-        // Real transfer results (Hiddify SpeedTest) are fresh only while not
-        // cached from an earlier run and not still queued/running.
-        if (!item.downloadTesting && !item.downloadQueued) {
-          if (!item.downloadSpeedCached && item.downloadSpeed > 0) {
-            _downloadSpeeds[tag] = item.downloadSpeed.toInt();
-          } else {
-            _downloadSpeeds.remove(tag);
-          }
+          _downloadSpeeds.remove(tag);
         }
       }
     }
@@ -1146,12 +1148,13 @@ class AppController extends ChangeNotifier {
         _recovering) {
       return;
     }
-    final lowest = _groups['lowest'];
+    final lowest = _autoGroup;
     final nodeTags = _nodeByTag.keys.toSet();
     final udpOnlyTags = _udpOnlyNodeTags;
     final mobile = mobileProfileActive;
     const useQuality = true;
-    final forceBest = _forceBestRecheckUntil != null &&
+    final forceBest =
+        _forceBestRecheckUntil != null &&
         DateTime.now().isBefore(_forceBestRecheckUntil!);
     final best = fastestAutoCandidate(
       group: lowest,
@@ -1182,10 +1185,8 @@ class AppController extends ChangeNotifier {
     }
     _autoSelectInFlight = true;
     try {
-      await engine.selectOutbound('select', best.tag);
-      if (settings.autoSelect &&
-          autoMode &&
-          status == VpnStatus.connected) {
+      await engine.selectNode(best.tag);
+      if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
         _autoSelectedTag = best.tag;
         notifyListeners();
       }
@@ -1210,9 +1211,7 @@ class AppController extends ChangeNotifier {
   void _scheduleQualityRound({Duration? delay}) {
     _qualityTimer?.cancel();
     _qualityTimer = null;
-    if (!settings.autoSelect ||
-        !autoMode ||
-        status != VpnStatus.connected) {
+    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
       return;
     }
     _qualityTimer = Timer(delay ?? _qualityRoundInterval, () {
@@ -1222,12 +1221,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _startQualityRound() async {
-    if (!settings.autoSelect ||
-        !autoMode ||
-        status != VpnStatus.connected) {
+    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
       return;
     }
-    final lowest = _groups['lowest'];
+    final lowest = _autoGroup;
     if (lowest == null) {
       _scheduleQualityRound(delay: const Duration(seconds: 3));
       return;
@@ -1235,22 +1232,27 @@ class AppController extends ChangeNotifier {
     final selectable = lowest.items
         .where((item) => _nodeByTag.containsKey(item.tag))
         .toList();
-    final items = selectable
-        .where((item) =>
-            item.urlTestDelay > 0 &&
-            item.urlTestDelay < autoBestMaxDelayMs)
-        .toList()
-      ..sort((a, b) => a.urlTestDelay.compareTo(b.urlTestDelay));
+    final items =
+        selectable
+            .where(
+              (item) =>
+                  item.urlTestDelay > 0 &&
+                  item.urlTestDelay < autoBestMaxDelayMs,
+            )
+            .toList()
+          ..sort((a, b) => a.urlTestDelay.compareTo(b.urlTestDelay));
 
     // The first URL test that finishes is often the provisional first node
     // (Mieru in the reported profile). Testing only that node made it the only
     // measured candidate and auto-best stayed on it. Wait until URL-test delays
     // exist for every selectable node (at most 30 s), then test the whole set.
     final now = DateTime.now();
-    final allHaveDelays = selectable.isNotEmpty && items.length >= selectable.length;
+    final allHaveDelays =
+        selectable.isNotEmpty && items.length >= selectable.length;
     if (!allHaveDelays) {
       _qualityWaitStartedAt ??= now;
-      if (now.difference(_qualityWaitStartedAt!) < const Duration(seconds: 30)) {
+      if (now.difference(_qualityWaitStartedAt!) <
+          const Duration(seconds: 30)) {
         _scheduleQualityRound(delay: const Duration(seconds: 2));
         return;
       }
@@ -1289,28 +1291,27 @@ class AppController extends ChangeNotifier {
 
   Future<void> _applyInitialSelection() async {
     final auto = settings.autoSelect && autoMode;
-    final target = auto
-        ? 'lowest'
-        : (manualNodeTag != null && _nodeByTag.containsKey(manualNodeTag)
-            ? manualNodeTag!
-            : (nodes.isEmpty ? null : nodes.first.internalTag));
-    if (target == null) return;
-    if (target != 'lowest') {
+    if (!auto) {
+      final target =
+          manualNodeTag != null && _nodeByTag.containsKey(manualNodeTag)
+          ? manualNodeTag!
+          : (nodes.isEmpty ? null : nodes.first.internalTag);
+      if (target == null) return;
       if (!auto && manualNodeTag == null && _nodeByTag.containsKey(target)) {
         manualNodeTag = target;
       }
       try {
-        await engine.selectOutbound('select', target);
+        await engine.selectNode(target);
         return;
       } catch (_) {
         // The selected node disappeared; fall through to auto.
       }
     }
     try {
-      await engine.selectOutbound('select', 'lowest');
+      await engine.selectAuto();
     } catch (_) {
-      // A profile with a single proxy may have no automatic group; its only
-      // node is already selected by Hiddify-core.
+      // A profile with a single proxy may have no automatic group; a backend
+      // may already have selected its only node.
     }
     if (auto) {
       // Let the first batch of URL-test results arrive, then replace the
@@ -1328,11 +1329,11 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     if (status == VpnStatus.connected) {
       try {
-        await engine.selectOutbound('select', 'lowest');
+        await engine.selectAuto();
       } catch (_) {
         if (nodes.isNotEmpty) {
           try {
-            await engine.selectOutbound('select', nodes.first.internalTag);
+            await engine.selectNode(nodes.first.internalTag);
           } catch (_) {}
         }
       }
@@ -1351,7 +1352,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     if (status == VpnStatus.connected) {
       try {
-        await engine.selectOutbound('select', node.internalTag);
+        await engine.selectNode(node.internalTag);
         lastError = null;
       } catch (error) {
         lastError = error is CoreException ? error.toString() : '$error';
@@ -1390,8 +1391,7 @@ class AppController extends ChangeNotifier {
   Future<void> refreshQualityNow({bool forceBest = false}) async {
     if (status != VpnStatus.connected || nodes.isEmpty) return;
     if (forceBest) {
-      _forceBestRecheckUntil =
-          DateTime.now().add(const Duration(seconds: 90));
+      _forceBestRecheckUntil = DateTime.now().add(const Duration(seconds: 90));
     }
     final tags = [for (final node in nodes) node.internalTag];
     try {
@@ -1449,7 +1449,8 @@ class AppController extends ChangeNotifier {
         settings.selectedNodeTag = manualNodeTag;
         unawaited(_saveSettings());
       }
-    } else if (manualNodeTag != null && !_nodeByTag.containsKey(manualNodeTag)) {
+    } else if (manualNodeTag != null &&
+        !_nodeByTag.containsKey(manualNodeTag)) {
       manualNodeTag = null;
       autoMode = true;
     }
@@ -1548,7 +1549,9 @@ class AppController extends ChangeNotifier {
     _requireNonEmpty(parsed);
     final profile = store.create(
       kind: kind,
-      name: _uniqueName(name.trim().isEmpty ? _l.defaultProfileName : name.trim()),
+      name: _uniqueName(
+        name.trim().isEmpty ? _l.defaultProfileName : name.trim(),
+      ),
       rawContent: content,
       outbounds: parsed.outbounds,
       endpoints: parsed.endpoints,
@@ -1626,7 +1629,7 @@ class AppController extends ChangeNotifier {
     _rebuildNodes();
   }
 
-  void _requireNonEmpty(ParsedProfile parsed) {
+  void _requireNonEmpty(CoreParsedProfile parsed) {
     if (parsed.outbounds.isEmpty && parsed.endpoints.isEmpty) {
       throw CoreException(_l.errorNoServersFound);
     }
@@ -1668,7 +1671,8 @@ class AppController extends ChangeNotifier {
       manualNodeTag = null;
     } else {
       autoMode = false;
-      manualNodeTag = (current != null && _nodeByTag.containsKey(current.internalTag))
+      manualNodeTag =
+          (current != null && _nodeByTag.containsKey(current.internalTag))
           ? current.internalTag
           : (nodes.isEmpty ? null : nodes.first.internalTag);
       settings.selectedNodeTag = manualNodeTag;
@@ -1676,17 +1680,22 @@ class AppController extends ChangeNotifier {
     await _saveSettings();
     notifyListeners();
     if (status == VpnStatus.connected) {
-      final target = enabled ? 'lowest' : manualNodeTag;
-      if (target != null) {
+      if (enabled) {
         try {
-          await engine.selectOutbound('select', target);
+          await engine.selectAuto();
           lastError = null;
         } catch (error) {
           lastError = error is CoreException ? error.toString() : '$error';
         }
-        if (enabled) {
-          _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
-          _scheduleQualityRound(delay: const Duration(seconds: 2));
+        _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
+        _scheduleQualityRound(delay: const Duration(seconds: 2));
+        notifyListeners();
+      } else if (manualNodeTag != null) {
+        try {
+          await engine.selectNode(manualNodeTag!);
+          lastError = null;
+        } catch (error) {
+          lastError = error is CoreException ? error.toString() : '$error';
         }
         notifyListeners();
       }
@@ -1745,8 +1754,8 @@ class AppController extends ChangeNotifier {
     lastError = null;
     notifyListeners();
     // Android: keep the persistent VPN notification's language in sync.
-    if (Platform.isAndroid && engine is AndroidCoreEngine) {
-      await (engine as AndroidCoreEngine).configureAndroid(
+    if (Platform.isAndroid && engine is AndroidCoreBackend) {
+      await (engine as AndroidCoreBackend).configureAndroid(
         perAppEnabled: settings.perAppEnabled,
         perAppMode: 'include',
         perAppPackages: settings.perAppPackages,
@@ -1768,8 +1777,9 @@ class AppController extends ChangeNotifier {
   /// How often URL subscriptions are refreshed in the background.
   /// `0` disables automatic checks.
   Future<void> setAutoUpdateMinutes(int minutes) async {
-    final normalized =
-        AppSettings.autoUpdateChoices.contains(minutes) ? minutes : 60;
+    final normalized = AppSettings.autoUpdateChoices.contains(minutes)
+        ? minutes
+        : 60;
     if (settings.autoUpdateMinutes == normalized) return;
     settings.autoUpdateMinutes = normalized;
     await _saveSettings();
@@ -1864,7 +1874,7 @@ class AppController extends ChangeNotifier {
           _requireNonEmpty(parsed);
           final nodesChanged =
               jsonEncode(profile.outbounds) != jsonEncode(parsed.outbounds) ||
-                  jsonEncode(profile.endpoints) != jsonEncode(parsed.endpoints);
+              jsonEncode(profile.endpoints) != jsonEncode(parsed.endpoints);
           profile
             ..rawContent = fetched.content
             ..outbounds = parsed.outbounds
@@ -1896,16 +1906,16 @@ class AppController extends ChangeNotifier {
         _scheduleAutoUpdateRetry();
       }
       notifyListeners();
-      if (changedActive &&
-          status == VpnStatus.connected &&
-          !headlessSession) {
+      if (changedActive && status == VpnStatus.connected && !headlessSession) {
         await _reconnectIfConnected();
       } else if (changedActive && headlessSession) {
         // Keep the Always-on tunnel up; the updated nodes are used on the
         // next normal reconnect.
-        unawaited(AndroidBridge.debugLog(
-          'auto-update: nodes changed during headless session; keeping tunnel',
-        ));
+        unawaited(
+          AndroidBridge.debugLog(
+            'auto-update: nodes changed during headless session; keeping tunnel',
+          ),
+        );
       }
       if (successCount > 0) _schedulePostSubscriptionRecheck();
     } catch (error) {
@@ -1943,16 +1953,18 @@ class AppController extends ChangeNotifier {
         return;
       }
       if (!engine.hasProcess) return;
-      unawaited(_enqueue(() async {
-        if (status == VpnStatus.connected ||
-            status == VpnStatus.connecting ||
-            status == VpnStatus.disconnecting ||
-            _autoUpdateRunning) {
-          return;
-        }
-        await _shutdownCore();
-        notifyListeners();
-      }));
+      unawaited(
+        _enqueue(() async {
+          if (status == VpnStatus.connected ||
+              status == VpnStatus.connecting ||
+              status == VpnStatus.disconnecting ||
+              _autoUpdateRunning) {
+            return;
+          }
+          await _shutdownCore();
+          notifyListeners();
+        }),
+      );
     });
   }
 
@@ -2000,7 +2012,9 @@ class AppController extends ChangeNotifier {
   Future<void> addPerAppPath(String path) async {
     final normalized = path.trim();
     if (normalized.isEmpty) return;
-    if (settings.perAppPaths.any((item) => item.toLowerCase() == normalized.toLowerCase())) {
+    if (settings.perAppPaths.any(
+      (item) => item.toLowerCase() == normalized.toLowerCase(),
+    )) {
       return;
     }
     settings.perAppPaths = [...settings.perAppPaths, normalized];
@@ -2008,7 +2022,9 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> addPerAppPaths(Iterable<String> paths) async {
-    final existing = settings.perAppPaths.map((item) => item.toLowerCase()).toSet();
+    final existing = settings.perAppPaths
+        .map((item) => item.toLowerCase())
+        .toSet();
     final added = <String>[];
     for (final raw in paths) {
       final path = raw.trim();
@@ -2022,7 +2038,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> removePerAppPath(String path) async {
-    settings.perAppPaths = [for (final item in settings.perAppPaths) if (item != path) item];
+    settings.perAppPaths = [
+      for (final item in settings.perAppPaths)
+        if (item != path) item,
+    ];
     if (settings.perAppPaths.isEmpty) settings.perAppEnabled = false;
     await _settingsChanged(reconnect: true);
   }
@@ -2108,7 +2127,10 @@ class AppController extends ChangeNotifier {
     final parts = uri.pathSegments.where((part) => part.isNotEmpty).toList();
     if (parts.isNotEmpty) {
       final last = parts.last;
-      return last.replaceFirst(RegExp(r'\.(json|yaml|yml|txt)$', caseSensitive: false), '');
+      return last.replaceFirst(
+        RegExp(r'\.(json|yaml|yml|txt)$', caseSensitive: false),
+        '',
+      );
     }
     return uri.host.isEmpty ? _l.defaultProfileName : uri.host;
   }

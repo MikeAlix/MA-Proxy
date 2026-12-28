@@ -5,7 +5,12 @@ MA Proxy is a thin client for Windows and Android built on Hiddify-core.
 ## Hiddify-core 6.2.1
 
 The `MAProxyCore.exe`, `hiddify-core.dll` and `libcronet.dll` files in this
-folder come from Hiddify-core 6.2.1:
+folder come from Hiddify-core 6.2.1. Since MA Proxy 1.6.0, `MAProxyCore.exe`
+(from upstream `HiddifyCore.exe`) and `hiddify-core.dll` are built from the
+upstream source at tag `v6.2.1` (commit `bb574df75ae6f703420e1748657eecc2e9fff9ce`)
+with Go 1.27.3 and MinGW-w64 GCC 16.2.0; `libcronet.dll` is the prebuilt
+upstream dependency from `sagernet/cronet-go` at the commit pinned by that
+source tree:
 
 - https://github.com/hiddify/hiddify-core
 - https://github.com/hiddify/hiddify-core/releases/tag/v6.2.1
@@ -15,18 +20,19 @@ folder come from Hiddify-core 6.2.1:
 `MAProxyCore.exe` is the Hiddify-core engine executable renamed and with its
 Windows version resource and icon replaced (description "MA Proxy Core
 Engine", product "MA Proxy", MA Proxy icon); the engine code itself is
-unmodified. The corresponding Hiddify-core source is available at the
+unmodified (no local patches). The corresponding Hiddify-core source is available at the
 Hiddify-core tag above; it is not vendored in this repository. When
 distributing binaries, provide the corresponding source or a written offer
 as required by GPL. The engine's GPL v3 licence applies.
 
 ### Android library (`hiddify-core.aar`)
 
-The Android build bundles `android/app/libs/hiddify-core.aar` (206,618,905
-bytes, extracted unmodified from `hiddify-lib-android.tar.gz` of the Hiddify-core
-6.2.1 release: `https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-lib-android.tar.gz`).
+The Android build bundles `android/app/libs/hiddify-core.aar` (206,514,741
+bytes, built from unmodified Hiddify-core 6.2.1 source with Go 1.27.3, Android
+NDK 28.2.13676358 and Kotlin 2.4.10; upstream `make android` / `sing-ffi`).
 It is the Kotlin/gomobile binding of Hiddify-core / platform-ffi (`com.hiddify.core.*`)
 and contains the Go engine as `libhiddifycore.so` for arm64-v8a, armeabi-v7a, x86 and x86_64.
+Build instructions and artifact hashes are in `docs/HIDDIFY_CORE_BUILD.md`.
 
 - License: GNU GPL v3 or later, with the same upstream additional
   permissions/restrictions (Section 7 terms: forks must be published

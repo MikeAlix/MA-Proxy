@@ -32,8 +32,9 @@ class AndroidBridge {
   AndroidBridge._();
 
   static const MethodChannel _method = MethodChannel('com.maproxy.app/method');
-  static const EventChannel _eventChannel =
-      EventChannel('com.maproxy.app/events');
+  static const EventChannel _eventChannel = EventChannel(
+    'com.maproxy.app/events',
+  );
 
   static Stream<Map<String, dynamic>>? _events;
 
@@ -46,9 +47,8 @@ class AndroidBridge {
         .asBroadcastStream();
   }
 
-  /// Starts the in-process Hiddify core on `127.0.0.1:[grpcPort]`. The core runs with
-  /// `SetupMode.GRPC_NORMAL_INSECURE` and `MaPlatform` as its platform interface, so it
-  /// can later open the TUN through the running `MaVpnService`.
+  /// Starts the in-process core on `127.0.0.1:[grpcPort]` through the
+  /// `MaCoreHost` selected in `MaCoreRuntime` (currently Hiddify).
   static Future<void> setup({
     required Directory baseDir,
     required Directory workingDir,
@@ -85,18 +85,22 @@ class AndroidBridge {
       // MaProxyPlugin).  A 25 s limit here used to cancel the connect while
       // the user was still reading the system VPN consent dialog, even though
       // the native side was still waiting for the answer.
-      final result = await _method.invokeMethod<bool>('startVpn', {
-        'perAppEnabled': perAppEnabled,
-        'perAppMode': perAppMode,
-        'perAppPackages': perAppPackages,
-        'lang': language,
-      }).timeout(const Duration(seconds: 200));
+      final result = await _method
+          .invokeMethod<bool>('startVpn', {
+            'perAppEnabled': perAppEnabled,
+            'perAppMode': perAppMode,
+            'perAppPackages': perAppPackages,
+            'lang': language,
+          })
+          .timeout(const Duration(seconds: 200));
       return result ?? false;
     } on PlatformException catch (e) {
       throw AndroidBridgeException(e.code, e.message ?? '');
     } on TimeoutException {
       throw AndroidBridgeException(
-          'vpn_timeout', 'VPN consent was not answered in time');
+        'vpn_timeout',
+        'VPN consent was not answered in time',
+      );
     } on MissingPluginException catch (e) {
       throw AndroidBridgeException('no_native', e.message ?? '');
     }

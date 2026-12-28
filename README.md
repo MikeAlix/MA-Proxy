@@ -78,7 +78,7 @@ APK подписываются стабильным сертификатом MA 
 - **UI:** Flutter 3.50.3 / Dart 3.14.3, Material-компоненты, локализация RU/EN.
 - **Windows:** нативный runner на C++, работа с треем, автозапуском и правами администратора.
 - **Android:** Kotlin-хост, `MaVpnService`, `VpnService.Builder`, foreground/Always-on VPN.
-- **Ядро:** Hiddify-core 6.2.1, локальный gRPC, сгенерированные protobuf-клиенты.
+- **Ядро:** Hiddify-core 6.2.1, локальный gRPC, сгенерированные protobuf-клиенты. Ядро подключено через собственный интерфейс `CoreBackend`; Hiddify изолирован в адаптерах `lib/core/hiddify/` и Android `HiddifyCoreHost`/`MaPlatform`, поэтому приложение можно переключать на другое ядро без изменения UI и автовыбора ([архитектура](docs/CORE_ABSTRACTION.md)).
 
 ## Сборка из исходников
 
@@ -106,6 +106,7 @@ cd MA-Proxy
 | `thin_vpn/` | Flutter-приложение: `lib/`, `android/`, `windows/`, `assets/`, `test/` |
 | `thin_vpn/core/win64/` | Windows-бинарники Hiddify-core (крупный DLL — через Git LFS) |
 | `thin_vpn/android/app/libs/` | Android AAR Hiddify-core (через Git LFS) |
+| `thin_vpn/lib/core/` | Контракт `CoreBackend`, фабрика и адаптеры ядра; Hiddify-детали в `core/hiddify/` |
 | `scripts/` | Окружение, сборка, контрольные суммы и публикация релизов |
 | `docs/` | Разработка, релизный процесс, материалы для GitHub Releases и hero-баннер |
 | `brandbook/`, `logos/` | Мини-брендбук, логотипы, палитра и правила айдентики |

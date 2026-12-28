@@ -18,9 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.hiddify.core.DNSModeDisabled
-import com.hiddify.core.RoutePrefix
-import com.hiddify.core.TunOptions
 import java.net.InetAddress
 
 /**
@@ -157,7 +154,7 @@ class MaVpnService : VpnService() {
      * Opens the TUN for the core. Called from the Go core thread through [MaPlatform.openTun].
      * Mirrors Hiddify's `VPNService.openTun`: same Builder fields, same per-app semantics.
      */
-    fun openTun(options: TunOptions): Int {
+    fun openTun(options: MaTunnelConfig): Int {
         var hasPermission = false
         for (i in 0 until 20) {
             if (prepare(this) != null) {
@@ -185,7 +182,7 @@ class MaVpnService : VpnService() {
         }
 
         if (options.autoRoute) {
-            if (options.dnsMode != DNSModeDisabled) {
+            if (options.useDns) {
                 for (dns in options.dnsServerAddress) builder.addDnsServer(dns)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -245,7 +242,7 @@ class MaVpnService : VpnService() {
      * When no selection is stored, core-side `TunOptions.includePackage/excludePackage` is honored
      * and the app excludes itself.
      */
-    private fun applyPerAppRouting(builder: Builder, options: TunOptions) {
+    private fun applyPerAppRouting(builder: Builder, options: MaTunnelConfig) {
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean(PREF_PER_APP_ENABLED, false)
         val mode = prefs.getString(PREF_PER_APP_MODE, "include") ?: "include"
@@ -286,7 +283,7 @@ class MaVpnService : VpnService() {
         }
     }
 
-    private fun RoutePrefix.toIpPrefix(): IpPrefix =
+    private fun MaRoute.toIpPrefix(): IpPrefix =
         IpPrefix(InetAddress.getByName(address), prefix)
 
     // ------------------------------------------------------------------ notifications / lifecycle

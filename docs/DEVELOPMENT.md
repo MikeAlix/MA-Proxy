@@ -77,7 +77,38 @@ APK и Windows portable ZIP в Git не коммитятся: они публи�
 - Для нового канала публикации (Google Play) используйте Play App Signing; не заменяйте ключ без
   плана сохранения обновлений уже установленных APK.
 
-## Проверки текущей версии 1.5.1
+## Проверки текущей версии 1.6.0
+
+- Добавлен слой абстракции ядра: `lib/core/core_contract.dart` (`CoreBackend` и нейтральные
+  модели), `lib/core/core_factory.dart`; Hiddify перенесён в `lib/core/hiddify/`
+  (`HiddifyDesktopCore`, `HiddifyAndroidCore`, `hiddify_models.dart`, `hiddify_config.dart`,
+  `hiddify_settings.dart`). Подробности — `docs/CORE_ABSTRACTION.md`.
+- `AppController` принимает `CoreBackend` через конструктор (`coreBackend`), в обычном
+  запуске выбирает реализацию фабрика. UI и `auto_select_policy.dart` больше не импортируют
+  protobuf Hiddify; `AppSettings` вынесены в `lib/settings.dart`.
+- Android: `MaVpnService` принимает нейтральный `MaTunnelConfig`/`MaRoute`; `MaProxyPlugin`
+  работает через `MaCoreHost`/`MaCoreRuntime`, Hiddify-lifecycle вынесен в `HiddifyCoreHost`.
+  Kotlin-модуль `:app:compileReleaseKotlin` проходит.
+- **Hiddify-core 6.2.1 собран из исходников** (Windows `make windows-amd64`, Android
+  `make android`, upstream commit `bb574df`): `hiddify-core.dll`, `MAProxyCore.exe` (из
+  `HiddifyCore.exe` с брендингом MA Proxy), `hiddify-core.aar`. `libcronet.dll` — заранее
+  собранная upstream зависимость, совпадает с релизной по SHA-256. Тулчейн и команды —
+  `docs/HIDDIFY_CORE_BUILD.md`.
+- Проверено: собранный `MAProxyCore.exe version` → `hiddify-core version v6.2.1`,
+  ревизия `bb574df…`; запуск `core --base-dir … --mode 3 --listen 127.0.0.1:0` печатает
+  `HIDDIFY_CORE_LISTEN`/`HIDDIFY_CORE_READY` и корректно завершается по закрытию stdin.
+  В arm64 APK лежит исходно собранная `libhiddifycore.so` (после штатного
+  `llvm-strip --strip-unneeded` при упаковке AGP; строки версии и ревизии присутствуют).
+- `flutter analyze --no-fatal-infos --no-fatal-warnings`: 0 ошибок/предупреждений, 51 info;
+  `flutter test`: 24/24 (20 прежних + 4 теста абстракции/маппинга).
+- Windows: PE `1.6.0+16`; Android: `versionName 1.6.0`, `versionCode 2016`, `minSdk 24`,
+  `targetSdk 36`; подпись прежним сертификатом; v2/v3 подтверждены, JAR v1 для API 21–23;
+  `zipalign -P 16` успешен. Основной Android APK — компактный arm64 (58,5 МБ).
+- Границы: Android APK в этом прогоне не устанавливался на реальное устройство; полный
+  сеанс подключения на Windows-сборке 1.6.0 отдельно не прогонялся (в системе была активна
+  установленная копия 1.5.0). Проверены сборка, запуск ядра и протокол готовности.
+
+## Проверки версии 1.5.1
 
 - Код приложения относительно 1.5.0 не менялся; изменены упаковка Android и номер версии.
 - **Компактный arm64 APK стал основной сборкой** (`useLegacyPackaging=true`: native-библиотеки

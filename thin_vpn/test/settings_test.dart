@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thin_vpn/auto_select_policy.dart';
-import 'package:thin_vpn/hiddify/generated/v2/hcore/hcore.pb.dart';
-import 'package:thin_vpn/hiddify_settings.dart';
+import 'package:thin_vpn/core/core_contract.dart';
+import 'package:thin_vpn/core/hiddify/hiddify_config.dart';
+import 'package:thin_vpn/core/hiddify/hiddify_settings.dart';
 import 'package:thin_vpn/models.dart';
+import 'package:thin_vpn/settings.dart';
 import 'package:thin_vpn/startup_policy.dart';
 
 void main() {
@@ -23,15 +25,15 @@ void main() {
     expect(json, isNot(contains('"route-rule"')));
     expect(json, contains('"default-proxy":"lowest"'));
     expect(json, contains('"connection-test-url":"https://ya.ru/robots.txt"'));
-    expect(json, contains('"connection-test-urls":["https://ya.ru/robots.txt"]'));
+    expect(
+      json,
+      contains('"connection-test-urls":["https://ya.ru/robots.txt"]'),
+    );
     expect(json, isNot(contains('"tls-tricks"')));
     expect(urlTestIntervalSeconds(settings, android: false), 300);
     expect(urlTestIntervalSeconds(settings, android: true), 60);
     expect(
-      urlTestIntervalSeconds(
-        AppSettings(mobileProfile: false),
-        android: true,
-      ),
+      urlTestIntervalSeconds(AppSettings(mobileProfile: false), android: true),
       300,
     );
   });
@@ -69,61 +71,70 @@ void main() {
     expect(json, contains('ru-direct'));
   });
 
-  test('settings round-trip keeps the new options and falls back on bad values', () {
-    final original = AppSettings(
-      autoSelect: false,
-      domainMode: 'allProxy',
-      language: 'en',
-      themeMode: 'dark',
-      autoUpdateMinutes: 180,
-      selectedNodeTag: 'node-b',
-    );
-    final restored = AppSettings.fromJson(original.toJson());
-    expect(restored.autoSelect, isFalse);
-    expect(restored.domainMode, 'allProxy');
-    expect(restored.language, 'en');
-    expect(restored.themeMode, 'dark');
-    expect(restored.autoUpdateMinutes, 180);
-    expect(restored.selectedNodeTag, 'node-b');
-    expect(restored.mobileProfile, isTrue);
-    expect(restored.russianTestUrl, kDefaultRussianTestUrl);
-    expect(restored.tlsFragment, isFalse);
+  test(
+    'settings round-trip keeps the new options and falls back on bad values',
+    () {
+      final original = AppSettings(
+        autoSelect: false,
+        domainMode: 'allProxy',
+        language: 'en',
+        themeMode: 'dark',
+        autoUpdateMinutes: 180,
+        selectedNodeTag: 'node-b',
+      );
+      final restored = AppSettings.fromJson(original.toJson());
+      expect(restored.autoSelect, isFalse);
+      expect(restored.domainMode, 'allProxy');
+      expect(restored.language, 'en');
+      expect(restored.themeMode, 'dark');
+      expect(restored.autoUpdateMinutes, 180);
+      expect(restored.selectedNodeTag, 'node-b');
+      expect(restored.mobileProfile, isTrue);
+      expect(restored.russianTestUrl, kDefaultRussianTestUrl);
+      expect(restored.tlsFragment, isFalse);
 
-    final old = AppSettings.fromJson({'themeMode': 'light'});
-    expect(old.autoSelect, isTrue);
-    expect(old.domainMode, 'ruDirect');
-    expect(old.language, 'ru');
-    expect(old.autoUpdateMinutes, 60);
+      final old = AppSettings.fromJson({'themeMode': 'light'});
+      expect(old.autoSelect, isTrue);
+      expect(old.domainMode, 'ruDirect');
+      expect(old.language, 'ru');
+      expect(old.autoUpdateMinutes, 60);
 
-    final bad = AppSettings.fromJson({
-      'autoSelect': false,
-      'domainMode': 'everything',
-      'language': 'de',
-      'autoUpdateMinutes': 17,
-    });
-    expect(bad.domainMode, 'ruDirect');
-    expect(bad.language, 'ru');
-    expect(bad.autoSelect, isFalse);
-    expect(bad.autoUpdateMinutes, 60);
+      final bad = AppSettings.fromJson({
+        'autoSelect': false,
+        'domainMode': 'everything',
+        'language': 'de',
+        'autoUpdateMinutes': 17,
+      });
+      expect(bad.domainMode, 'ruDirect');
+      expect(bad.language, 'ru');
+      expect(bad.autoSelect, isFalse);
+      expect(bad.autoUpdateMinutes, 60);
 
-    expect(AppSettings.fromJson({'autoUpdateMinutes': 0}).autoUpdateEnabled, isFalse);
-    expect(AppSettings.fromJson({'autoUpdateMinutes': 1440}).autoUpdateMinutes, 1440);
-    expect(
-      AppSettings.fromJson({'russianTestUrl': 'ftp://bad'}).normalizedTestUrl,
-      kDefaultRussianTestUrl,
-    );
-    final resilient = AppSettings.fromJson({
-      'mobileProfile': false,
-      'russianTestUrl': 'https://example.ru/check',
-      'tlsFragment': true,
-    });
-    expect(resilient.mobileProfile, isFalse);
-    expect(resilient.russianTestUrl, 'https://example.ru/check');
-    expect(resilient.tlsFragment, isTrue);
-    final dpiJson = buildHiddifySettingsJson(resilient);
-    expect(dpiJson, contains('"enable-fragment":true'));
-    expect(dpiJson, contains('"mixed-sni-case":true'));
-  });
+      expect(
+        AppSettings.fromJson({'autoUpdateMinutes': 0}).autoUpdateEnabled,
+        isFalse,
+      );
+      expect(
+        AppSettings.fromJson({'autoUpdateMinutes': 1440}).autoUpdateMinutes,
+        1440,
+      );
+      expect(
+        AppSettings.fromJson({'russianTestUrl': 'ftp://bad'}).normalizedTestUrl,
+        kDefaultRussianTestUrl,
+      );
+      final resilient = AppSettings.fromJson({
+        'mobileProfile': false,
+        'russianTestUrl': 'https://example.ru/check',
+        'tlsFragment': true,
+      });
+      expect(resilient.mobileProfile, isFalse);
+      expect(resilient.russianTestUrl, 'https://example.ru/check');
+      expect(resilient.tlsFragment, isTrue);
+      final dpiJson = buildHiddifySettingsJson(resilient);
+      expect(dpiJson, contains('"enable-fragment":true'));
+      expect(dpiJson, contains('"mixed-sni-case":true'));
+    },
+  );
 
   test('merged profile prefixes tags uniquely', () {
     final profile = VpnProfile(
@@ -144,26 +155,33 @@ void main() {
 
   group('Windows logon auto-connect policy', () {
     VpnProfile profile({required bool withServers}) => VpnProfile(
-          id: 'startup',
-          name: 'Startup',
-          kind: ProfileKind.clipboard,
-          active: true,
-          rawContent: '',
-          outbounds: withServers ? [{'type': 'vless', 'tag': 'node'}] : const [],
-          endpoints: const [],
-        );
+      id: 'startup',
+      name: 'Startup',
+      kind: ProfileKind.clipboard,
+      active: true,
+      rawContent: '',
+      outbounds: withServers
+          ? [
+              {'type': 'vless', 'tag': 'node'},
+            ]
+          : const [],
+      endpoints: const [],
+    );
 
-    test('connects on a logon launch when autostart is enabled and servers exist', () {
-      expect(
-        shouldAutoConnectAtWindowsStartup(
-          launchedByAutostart: true,
-          isWindows: true,
-          autoStartEnabled: true,
-          activeProfiles: [profile(withServers: true)],
-        ),
-        isTrue,
-      );
-    });
+    test(
+      'connects on a logon launch when autostart is enabled and servers exist',
+      () {
+        expect(
+          shouldAutoConnectAtWindowsStartup(
+            launchedByAutostart: true,
+            isWindows: true,
+            autoStartEnabled: true,
+            activeProfiles: [profile(withServers: true)],
+          ),
+          isTrue,
+        );
+      },
+    );
 
     test('manual launch never auto-connects', () {
       expect(
@@ -221,18 +239,17 @@ void main() {
   });
 
   group('Auto-best picks the measured fastest node, not the first', () {
-    OutboundGroup group() => OutboundGroup(
-          tag: 'lowest',
-          type: 'balancer',
-          selected: 'first',
-          items: [
-            OutboundInfo(tag: 'first', urlTestDelay: 120),
-            OutboundInfo(tag: 'fast', urlTestDelay: 35),
-            OutboundInfo(tag: 'failed', urlTestDelay: 0),
-            OutboundInfo(tag: 'hidden-helper', urlTestDelay: 10),
-            OutboundInfo(tag: 'timed-out', urlTestDelay: 60000),
-          ],
-        );
+    CoreAutoGroup group() => CoreAutoGroup(
+      tag: 'lowest',
+      selectedTag: 'first',
+      items: [
+        CoreGroupItem(tag: 'first', urlTestDelay: 120),
+        CoreGroupItem(tag: 'fast', urlTestDelay: 35),
+        CoreGroupItem(tag: 'failed', urlTestDelay: 0),
+        CoreGroupItem(tag: 'hidden-helper', urlTestDelay: 10),
+        CoreGroupItem(tag: 'timed-out', urlTestDelay: 60000),
+      ],
+    );
 
     test('chooses the lowest positive delay among selectable nodes', () {
       final best = fastestAutoCandidate(
@@ -251,18 +268,18 @@ void main() {
       expect(best?.tag, 'first');
       expect(
         fastestAutoCandidate(
-          group: OutboundGroup(tag: 'lowest', items: [
-            OutboundInfo(tag: 'failed', urlTestDelay: 0),
-            OutboundInfo(tag: 'timed-out', urlTestDelay: 60000),
-          ]),
+          group: CoreAutoGroup(
+            tag: 'lowest',
+            items: [
+              CoreGroupItem(tag: 'failed', urlTestDelay: 0),
+              CoreGroupItem(tag: 'timed-out', urlTestDelay: 60000),
+            ],
+          ),
           nodeTags: {'failed', 'timed-out'},
         ),
         isNull,
       );
-      expect(
-        fastestAutoCandidate(group: null, nodeTags: {'first'}),
-        isNull,
-      );
+      expect(fastestAutoCandidate(group: null, nodeTags: {'first'}), isNull);
     });
 
     test('current delay lookup treats failed nodes as unavailable', () {
@@ -273,75 +290,78 @@ void main() {
       expect(autoCandidateDelay(g, 'missing'), isNull);
     });
 
-    test('initial choice is absolute, later switches use a small hysteresis', () {
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: null,
-          currentDelay: null,
-          bestTag: 'fast',
-          bestDelay: 35,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: 'fast',
-          currentDelay: 35,
-          bestTag: 'fast',
-          bestDelay: 35,
-        ),
-        isFalse,
-      );
-      // A failed current node is replaced immediately.
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: 'first',
-          currentDelay: null,
-          bestTag: 'fast',
-          bestDelay: 35,
-        ),
-        isTrue,
-      );
-      // Clearly faster: 40 ms beats 200 ms by more than 10%/10 ms.
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: 'first',
-          currentDelay: 200,
-          bestTag: 'fast',
-          bestDelay: 40,
-        ),
-        isTrue,
-      );
-      // Jitter-sized difference: 92 ms vs 100 ms is not worth reconnecting.
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: 'first',
-          currentDelay: 100,
-          bestTag: 'fast',
-          bestDelay: 92,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldSwitchAutoBest(
-          currentTag: 'first',
-          currentDelay: 100,
-          bestTag: 'fast',
-          bestDelay: 0,
-        ),
-        isFalse,
-      );
-    });
-
-    OutboundGroup qualityGroup() => OutboundGroup(
-          tag: 'lowest',
-          items: [
-            OutboundInfo(tag: 'low-ping', urlTestDelay: 20),
-            OutboundInfo(tag: 'fast-download', urlTestDelay: 90),
-            OutboundInfo(tag: 'udp-node', urlTestDelay: 25),
-            OutboundInfo(tag: 'failed', urlTestDelay: 0),
-          ],
+    test(
+      'initial choice is absolute, later switches use a small hysteresis',
+      () {
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: null,
+            currentDelay: null,
+            bestTag: 'fast',
+            bestDelay: 35,
+          ),
+          isTrue,
         );
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: 'fast',
+            currentDelay: 35,
+            bestTag: 'fast',
+            bestDelay: 35,
+          ),
+          isFalse,
+        );
+        // A failed current node is replaced immediately.
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: 'first',
+            currentDelay: null,
+            bestTag: 'fast',
+            bestDelay: 35,
+          ),
+          isTrue,
+        );
+        // Clearly faster: 40 ms beats 200 ms by more than 10%/10 ms.
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: 'first',
+            currentDelay: 200,
+            bestTag: 'fast',
+            bestDelay: 40,
+          ),
+          isTrue,
+        );
+        // Jitter-sized difference: 92 ms vs 100 ms is not worth reconnecting.
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: 'first',
+            currentDelay: 100,
+            bestTag: 'fast',
+            bestDelay: 92,
+          ),
+          isFalse,
+        );
+        expect(
+          shouldSwitchAutoBest(
+            currentTag: 'first',
+            currentDelay: 100,
+            bestTag: 'fast',
+            bestDelay: 0,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    CoreAutoGroup qualityGroup() => CoreAutoGroup(
+      tag: 'lowest',
+      items: [
+        CoreGroupItem(tag: 'low-ping', urlTestDelay: 20),
+        CoreGroupItem(tag: 'fast-download', urlTestDelay: 90),
+        CoreGroupItem(tag: 'udp-node', urlTestDelay: 25),
+        CoreGroupItem(tag: 'failed', urlTestDelay: 0),
+      ],
+    );
 
     test('quality ranking prefers real download speed over low ping', () {
       final best = fastestAutoCandidate(
@@ -361,15 +381,15 @@ void main() {
 
     test('balanced quality score rejects a slightly faster node with twice the ping', () {
       final best = fastestAutoCandidate(
-        group: OutboundGroup(tag: 'lowest', items: [
-          OutboundInfo(tag: 'mieru-like', urlTestDelay: 100),
-          OutboundInfo(tag: 'balanced', urlTestDelay: 50),
-        ]),
+        group: CoreAutoGroup(
+          tag: 'lowest',
+          items: [
+            CoreGroupItem(tag: 'mieru-like', urlTestDelay: 100),
+            CoreGroupItem(tag: 'balanced', urlTestDelay: 50),
+          ],
+        ),
         nodeTags: {'mieru-like', 'balanced'},
-        downloadSpeeds: {
-          'mieru-like': 1100000,
-          'balanced': 1000000,
-        },
+        downloadSpeeds: {'mieru-like': 1100000, 'balanced': 1000000},
         useQuality: true,
       );
       expect(best?.tag, 'balanced');
@@ -380,10 +400,13 @@ void main() {
 
     test('an unmeasured low-ping node is not excluded by a single measured Mieru-like node', () {
       final best = fastestAutoCandidate(
-        group: OutboundGroup(tag: 'lowest', items: [
-          OutboundInfo(tag: 'mieru-like', urlTestDelay: 200),
-          OutboundInfo(tag: 'anytls-like', urlTestDelay: 100),
-        ]),
+        group: CoreAutoGroup(
+          tag: 'lowest',
+          items: [
+            CoreGroupItem(tag: 'mieru-like', urlTestDelay: 200),
+            CoreGroupItem(tag: 'anytls-like', urlTestDelay: 100),
+          ],
+        ),
         nodeTags: {'mieru-like', 'anytls-like'},
         downloadSpeeds: {'mieru-like': 765000},
         useQuality: true,
@@ -407,10 +430,13 @@ void main() {
 
     test('mobile profile requires a measured speed for UDP-only nodes', () {
       final unverified = fastestAutoCandidate(
-        group: OutboundGroup(tag: 'lowest', items: [
-          OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
-          OutboundInfo(tag: 'tcp-node', urlTestDelay: 80),
-        ]),
+        group: CoreAutoGroup(
+          tag: 'lowest',
+          items: [
+            CoreGroupItem(tag: 'udp-node', urlTestDelay: 15),
+            CoreGroupItem(tag: 'tcp-node', urlTestDelay: 80),
+          ],
+        ),
         nodeTags: {'udp-node', 'tcp-node'},
         udpOnlyTags: {'udp-node'},
         mobileProfile: true,
@@ -418,9 +444,10 @@ void main() {
       expect(unverified?.tag, 'tcp-node');
       expect(
         autoCandidateForTag(
-          group: OutboundGroup(tag: 'lowest', items: [
-            OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
-          ]),
+          group: CoreAutoGroup(
+            tag: 'lowest',
+            items: [CoreGroupItem(tag: 'udp-node', urlTestDelay: 15)],
+          ),
           tag: 'udp-node',
           nodeTags: {'udp-node'},
           udpOnlyTags: {'udp-node'},
@@ -429,10 +456,13 @@ void main() {
         isNull,
       );
       final verified = fastestAutoCandidate(
-        group: OutboundGroup(tag: 'lowest', items: [
-          OutboundInfo(tag: 'udp-node', urlTestDelay: 15),
-          OutboundInfo(tag: 'tcp-node', urlTestDelay: 80),
-        ]),
+        group: CoreAutoGroup(
+          tag: 'lowest',
+          items: [
+            CoreGroupItem(tag: 'udp-node', urlTestDelay: 15),
+            CoreGroupItem(tag: 'tcp-node', urlTestDelay: 80),
+          ],
+        ),
         nodeTags: {'udp-node', 'tcp-node'},
         downloadSpeeds: {'udp-node': 3000000},
         udpOnlyTags: {'udp-node'},
@@ -443,90 +473,93 @@ void main() {
       expect(verified?.measuredSpeed, isTrue);
     });
 
-    test('quality switch uses a 15 percent margin and replaces failed nodes', () {
-      AutoBestCandidate candidate(String tag, int delay, int speed) => (
-            tag: tag,
-            delay: delay,
-            speed: speed,
-            score: speed / 1200000,
-            measuredSpeed: speed > 0,
-          );
-      final current = candidate('current', 50, 1000000);
-      expect(
-        shouldSwitchAutoCandidate(
-          current: current,
-          best: candidate('best', 50, 1100000),
-          useQuality: true,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: current,
-          best: candidate('best', 50, 1200000),
-          useQuality: true,
-        ),
-        isTrue,
-      );
-      // A subscription re-check may bypass the 15% margin, but never replaces
-      // a node with itself or with a lower-scoring candidate.
-      final slightlyBetter = (
-        tag: 'best',
-        delay: 50,
-        speed: 1050000,
-        score: 0.95,
-        measuredSpeed: true,
-      );
-      final currentAtNinety = (
-        tag: 'current',
-        delay: 50,
-        speed: 1000000,
-        score: 0.90,
-        measuredSpeed: true,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: currentAtNinety,
-          best: slightlyBetter,
-          useQuality: true,
-          force: true,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: slightlyBetter,
-          best: slightlyBetter,
-          useQuality: true,
-          force: true,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: candidate('current', 90, 0),
-          best: candidate('best', 80, 0),
-          useQuality: false,
-          force: true,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: candidate('current', 50, 0),
-          best: candidate('best', 80, 100000),
-          useQuality: true,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldSwitchAutoCandidate(
-          current: null,
-          best: candidate('best', 80, 100000),
-          useQuality: true,
-        ),
-        isTrue,
-      );
-    });
+    test(
+      'quality switch uses a 15 percent margin and replaces failed nodes',
+      () {
+        AutoBestCandidate candidate(String tag, int delay, int speed) => (
+          tag: tag,
+          delay: delay,
+          speed: speed,
+          score: speed / 1200000,
+          measuredSpeed: speed > 0,
+        );
+        final current = candidate('current', 50, 1000000);
+        expect(
+          shouldSwitchAutoCandidate(
+            current: current,
+            best: candidate('best', 50, 1100000),
+            useQuality: true,
+          ),
+          isFalse,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: current,
+            best: candidate('best', 50, 1200000),
+            useQuality: true,
+          ),
+          isTrue,
+        );
+        // A subscription re-check may bypass the 15% margin, but never replaces
+        // a node with itself or with a lower-scoring candidate.
+        final slightlyBetter = (
+          tag: 'best',
+          delay: 50,
+          speed: 1050000,
+          score: 0.95,
+          measuredSpeed: true,
+        );
+        final currentAtNinety = (
+          tag: 'current',
+          delay: 50,
+          speed: 1000000,
+          score: 0.90,
+          measuredSpeed: true,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: currentAtNinety,
+            best: slightlyBetter,
+            useQuality: true,
+            force: true,
+          ),
+          isTrue,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: slightlyBetter,
+            best: slightlyBetter,
+            useQuality: true,
+            force: true,
+          ),
+          isFalse,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: candidate('current', 90, 0),
+            best: candidate('best', 80, 0),
+            useQuality: false,
+            force: true,
+          ),
+          isTrue,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: candidate('current', 50, 0),
+            best: candidate('best', 80, 100000),
+            useQuality: true,
+          ),
+          isTrue,
+        );
+        expect(
+          shouldSwitchAutoCandidate(
+            current: null,
+            best: candidate('best', 80, 100000),
+            useQuality: true,
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

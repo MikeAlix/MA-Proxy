@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'hiddify/generated/v2/hcore/hcore.pb.dart';
+import 'core/core_contract.dart';
 
 /// Delays at or above this value are Hiddify's failed/timed-out results.
 const int autoBestMaxDelayMs = 60000;
@@ -35,7 +35,7 @@ typedef AutoBestCandidate = ({
 });
 
 List<AutoBestCandidate> _candidates({
-  required OutboundGroup? group,
+  required CoreAutoGroup? group,
   required Set<String> nodeTags,
   Map<String, int> downloadSpeeds = const {},
   Set<String> udpOnlyTags = const {},
@@ -110,7 +110,7 @@ List<AutoBestCandidate> _candidates({
 /// hidden helper outbounds and groups are not selectable from the `select`
 /// selector, so only its items whose tags are real [nodeTags] are considered.
 AutoBestCandidate? fastestAutoCandidate({
-  required OutboundGroup? group,
+  required CoreAutoGroup? group,
   required Set<String> nodeTags,
   Map<String, int> downloadSpeeds = const {},
   Set<String> udpOnlyTags = const {},
@@ -152,7 +152,7 @@ AutoBestCandidate? fastestAutoCandidate({
 /// longer measured/allowed (for example a failed node or an unverified UDP
 /// protocol on cellular).
 AutoBestCandidate? autoCandidateForTag({
-  required OutboundGroup? group,
+  required CoreAutoGroup? group,
   required String? tag,
   required Set<String> nodeTags,
   Map<String, int> downloadSpeeds = const {},
@@ -176,7 +176,7 @@ AutoBestCandidate? autoCandidateForTag({
 
 /// The current delay of [tag] in the latest `lowest` group, or null when the
 /// node has no working measured result.
-int? autoCandidateDelay(OutboundGroup? group, String? tag) {
+int? autoCandidateDelay(CoreAutoGroup? group, String? tag) {
   if (group == null || tag == null || tag.isEmpty) return null;
   for (final item in group.items) {
     if (item.tag != tag) continue;

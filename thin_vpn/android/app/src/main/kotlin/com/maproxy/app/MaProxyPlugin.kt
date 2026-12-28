@@ -20,14 +20,6 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
-import com.hiddify.core.CoreStoppedListener
-import com.hiddify.core.SetupOptions
-import com.hiddify.core.clearCoreStoppedListener
-import com.hiddify.core.close
-import com.hiddify.core.getServerPublicKey
-import com.hiddify.core.redirectStderr
-import com.hiddify.core.setCoreStoppedListener
-import com.hiddify.core.setupWithPlatform
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -177,8 +169,7 @@ class MaProxyPlugin :
                     backgroundEngine = null
                     runCatching { engine.destroy() }
                     Thread({
-                        runCatching { MaPlatform.release() }
-                        runCatching { close(FG_MODE) }
+                        runCatching { MaCoreRuntime.host.forceClose() }
                     }, "maproxy-bg-force-close").start()
                 }
             }, 6000)
@@ -204,7 +195,6 @@ class MaProxyPlugin :
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val app = binding.applicationContext
         ctx = app
-        MaPlatform.init(app)
         startNetworkMonitoring(app)
         active = this
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
@@ -372,10 +362,10 @@ class MaProxyPlugin :
                 setBatteryPromptShown((call.arguments as? Boolean) == true)
                 result.success(true)
             }
-            "getServerPublicKey" -> result.success(getServerPublicKey())
-            "getVersion" -> result.success("6.2.1")
+            "getServerPublicKey" -> result.success(MaCoreRuntime.host.serverPublicKey())
+            "getVersion" -> result.success(MaCoreRuntime.host.version())
             "getAppVersion" -> result.success(appVersionString())
-            "test" -> result.success(true)
+            "test" -> result.success(MaCoreRuntime.host.selfTest())
             "areNotificationsEnabled" -> result.success(areNotificationsEnabled())
             "openNotificationSettings" -> result.success(openNotificationSettings())
             "openAppDetailsSettings" -> result.success(openAppDetailsSettings())
@@ -425,35 +415,23 @@ class MaProxyPlugin :
         }
         Thread({
             try {
-                MaPlatform.init(c)
                 File(baseDir).mkdirs()
                 File(workingDir).mkdirs()
                 File(tempDir).mkdirs()
                 File(workingDir, "data").mkdirs()
                 val version = appVersionString()
-                setupWithPlatform(
-                    SetupOptions(
-                        baseDir,
-                        workingDir,
-                        tempDir,
-                        "127.0.0.1:$grpcPort",
-                        "",
-                        debug,
-                        FG_MODE,
-                        false,
-                        0L,
-                        false,
-                        version,
-                        version,
-                    ),
-                    MaPlatform,
-                )
-                // Redirect the Go runtime's own stderr (panics) to a file next to the core logs.
-                runCatching { redirectStderr(File(workingDir, "stderr-app.log").path) }
-                setCoreStoppedListener(CoreStoppedListener { messageType, message ->
+                MaCoreRuntime.host.setup(
+                    c,
+                    baseDir,
+                    workingDir,
+                    tempDir,
+                    grpcPort,
+                    debug,
+                    version,
+                ) { messageType, message ->
                     Log.w(TAG, "core stopped by itself: $messageType $message")
                     emitEvent(mapOf("event" to "coreStopped", "message" to (message ?: "")))
-                })
+                }
                 Log.i(TAG, "in-process core ready on 127.0.0.1:$grpcPort (mode $FG_MODE)")
                 flagsPrefs()?.edit()?.putInt(KEY_GRPC_PORT, grpcPort)?.apply()
                 main.post { result.success("") }
@@ -467,10 +445,7 @@ class MaProxyPlugin :
     private fun closeCore(result: MethodChannel.Result) {
         Thread({
             try {
-                runCatching { clearCoreStoppedListener() }
-                MaPlatform.release()
-                runCatching { close(FG_MODE) }
-                    .onFailure { Log.w(TAG, "HiddifyCore.close failed", it) }
+                MaCoreRuntime.host.close()
                 flagsPrefs()?.edit()?.remove(KEY_GRPC_PORT)?.apply()
                 Log.i(TAG, "in-process core closed")
             } finally {

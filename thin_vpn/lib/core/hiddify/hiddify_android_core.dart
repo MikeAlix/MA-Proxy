@@ -3,15 +3,16 @@ import 'dart:io';
 
 import 'package:grpc/grpc.dart';
 
-import '../app_paths.dart';
-import '../core_engine.dart';
-import '../hiddify/generated/v2/hcommon/common.pb.dart';
-import '../hiddify/generated/v2/hcore/hcore.pb.dart';
-import '../hiddify/generated/v2/hcore/hcore_service.pbgrpc.dart';
-import '../l10n.dart';
-import 'android_bridge.dart';
+import '../../android/android_bridge.dart';
+import '../../app_paths.dart';
+import '../../hiddify/generated/v2/hcommon/common.pb.dart';
+import '../../hiddify/generated/v2/hcore/hcore_service.pbgrpc.dart';
+import '../../l10n.dart';
+import '../../models.dart';
+import '../core_contract.dart';
+import 'hiddify_desktop_core.dart';
 
-/// Android implementation of [CoreEngine].
+/// Android Hiddify-core implementation of [AndroidCoreBackend].
 ///
 /// Differences from the Windows engine:
 ///  - there is no `MAProxyCore.exe`; the Hiddify core runs **in the app process**
@@ -29,10 +30,11 @@ import 'android_bridge.dart';
 ///    (`Mobile.setCoreStoppedListener` -> event `coreStopped`), so the controller's
 ///    automatic recovery runs; a VPN revoke / notification Disconnect is delivered as
 ///    `vpnStopped` and handled by the Android entrypoint (`controller.disconnect()`).
-class AndroidCoreEngine extends CoreEngine {
-  AndroidCoreEngine(AppPaths paths, {L Function()? l10n})
-      : _l10n = l10n,
-        super(paths, l10n: l10n);
+class HiddifyAndroidCore extends HiddifyDesktopCore
+    implements AndroidCoreBackend {
+  HiddifyAndroidCore(AppPaths paths, {L Function()? l10n})
+    : _l10n = l10n,
+      super(paths, l10n: l10n);
 
   final L Function()? _l10n;
   L get _l => _l10n?.call() ?? const L(AppLanguage.ru);
@@ -212,8 +214,8 @@ class AndroidCoreEngine extends CoreEngine {
   }
 
   @override
-  Future<CoreInfoResponse> start(String configContent, String name) async {
-    final c = await client;
+  Future<CoreStartResult> start(List<VpnProfile> profiles, String name) async {
+    await client;
     if (!_vpnRunning) {
       try {
         final started = await AndroidBridge.startVpn(
@@ -231,9 +233,7 @@ class AndroidCoreEngine extends CoreEngine {
       }
       _vpnRunning = true;
     }
-    return c.start(
-      StartRequest(configContent: configContent, configName: name),
-    ).timeout(const Duration(seconds: 25));
+    return super.start(profiles, name);
   }
 
   @override
@@ -329,7 +329,9 @@ class AndroidCoreEngine extends CoreEngine {
             ? 'Диалог разрешения VPN не был подтверждён'
             : 'The VPN permission dialog was not answered';
       case 'vpn_cancelled':
-        return ru ? 'Подключение VPN отменено' : 'The VPN connection was cancelled';
+        return ru
+            ? 'Подключение VPN отменено'
+            : 'The VPN connection was cancelled';
       case 'notifications_denied':
         return ru
             ? 'Разрешите уведомления MA Proxy — без них realme/Android может останавливать VPN в фоне'

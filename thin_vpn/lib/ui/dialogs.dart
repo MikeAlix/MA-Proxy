@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import '../android/android_apps.dart';
 import '../android/android_bridge.dart';
 import '../app_controller.dart';
-import '../hiddify_settings.dart';
+import '../settings.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../windows_apps.dart';
