@@ -27,6 +27,12 @@ interface MaCoreHost {
     /** Best-effort emergency stop used by the background/always-on watchdog. */
     fun forceClose()
 
+    /** Doze: close idle sockets and pause background timers in the core. */
+    fun pause()
+
+    /** Doze ended: resume the core and let it refresh stale connections. */
+    fun wake()
+
     fun serverPublicKey(): ByteArray?
     fun version(): String
     fun selfTest(): Boolean

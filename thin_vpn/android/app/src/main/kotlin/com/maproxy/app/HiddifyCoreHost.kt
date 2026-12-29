@@ -7,9 +7,11 @@ import com.hiddify.core.SetupOptions
 import com.hiddify.core.clearCoreStoppedListener
 import com.hiddify.core.close
 import com.hiddify.core.getServerPublicKey
+import com.hiddify.core.pause as corePause
 import com.hiddify.core.redirectStderr
 import com.hiddify.core.setCoreStoppedListener
 import com.hiddify.core.setupWithPlatform
+import com.hiddify.core.wake as coreWake
 import java.io.File
 
 /** Hiddify-core 6.2.1 implementation of the Android [MaCoreHost]. */
@@ -62,6 +64,14 @@ object HiddifyCoreHost : MaCoreHost {
     override fun forceClose() {
         runCatching { MaPlatform.release() }
         runCatching { close(FG_MODE) }
+    }
+
+    override fun pause() {
+        runCatching { corePause() }.onFailure { Log.w(TAG, "HiddifyCore.pause failed", it) }
+    }
+
+    override fun wake() {
+        runCatching { coreWake() }.onFailure { Log.w(TAG, "HiddifyCore.wake failed", it) }
     }
 
     override fun serverPublicKey(): ByteArray? = getServerPublicKey()

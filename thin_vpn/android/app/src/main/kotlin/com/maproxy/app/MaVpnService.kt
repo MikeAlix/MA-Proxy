@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
@@ -17,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.util.Log
 import java.net.InetAddress
 
@@ -66,6 +69,7 @@ class MaVpnService : VpnService() {
 
     private var tunFd: ParcelFileDescriptor? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var idleReceiver: BroadcastReceiver? = null
     @Volatile
     private var connected = false
 
@@ -86,6 +90,7 @@ class MaVpnService : VpnService() {
         try {
             startForegroundCompat(buildNotification())
             foregrounded = true
+            registerIdleReceiver()
         } catch (e: Exception) {
             Log.e(TAG, "startForeground failed", e)
             notifyStopped("error")
@@ -115,6 +120,7 @@ class MaVpnService : VpnService() {
 
     override fun onDestroy() {
         Log.i(TAG, "service destroyed (tun=${tunFd != null})")
+        unregisterIdleReceiver()
         releaseTun()
         foregrounded = false
         if (instance === this) instance = null
@@ -290,6 +296,7 @@ class MaVpnService : VpnService() {
 
     private fun shutdownService() {
         Log.i(TAG, "shutdownService requested (tun=${tunFd != null}, foregrounded=$foregrounded)")
+        unregisterIdleReceiver()
         releaseTun()
         foregrounded = false
         if (instance === this) instance = null
@@ -304,6 +311,38 @@ class MaVpnService : VpnService() {
             Log.w(TAG, "stopForeground failed", e)
         }
         stopSelf()
+    }
+
+    /**
+     * Hiddify-core closes idle sockets when Android enters Doze and resumes when
+     * it ends.  Without this, connections that were open when the screen went
+     * off stay stale after wake: ping/health checks may pass, but new pages and
+     * apps hang until those sockets time out.
+     */
+    private fun registerIdleReceiver() {
+        if (idleReceiver != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED) return
+                val power = context.getSystemService(PowerManager::class.java)
+                val idle = power?.isDeviceIdleMode == true
+                if (idle) MaCoreRuntime.host.pause() else MaCoreRuntime.host.wake()
+                Log.i(TAG, "device idle mode changed: idle=$idle")
+            }
+        }
+        val filter = IntentFilter(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(receiver, filter)
+        }
+        idleReceiver = receiver
+    }
+
+    private fun unregisterIdleReceiver() {
+        val receiver = idleReceiver ?: return
+        idleReceiver = null
+        runCatching { unregisterReceiver(receiver) }
     }
 
     private fun notifyStopped(reason: String) {
