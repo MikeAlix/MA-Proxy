@@ -49,8 +49,6 @@ String buildHiddifySettingsJson(AppSettings app) {
     'use-system-tls-engine': true,
     'certificate-store': 'chrome',
     'block-ads': false,
-    'use-xray-core-when-possible': app.xrayCoreWhenPossible,
-    'chain-status': app.effectiveChainStatus,
     'keep-top': 0,
     'resolve-destination': false,
     'block-quic': true,
@@ -91,25 +89,14 @@ String buildHiddifySettingsJson(AppSettings app) {
     'find-process': !android && perApp,
   };
 
-  final chain = app.effectiveChainStatus;
-  if (chain != 'off') {
-    settings[chain == 'extra_security' ? 'extra-security' : 'unblocker'] = {
-      'mode': app.warpMode,
-    };
-  }
-
   final tricks = <String, dynamic>{};
   if (app.tlsFragment) {
     tricks['enable-fragment'] = true;
     tricks['fragment-size'] = app.tlsFragmentSize;
     tricks['fragment-sleep'] = app.tlsFragmentSleep;
   }
-  if (app.tlsFragment || app.tlsPadding || app.tlsSpoofEnabled) {
+  if (app.tlsFragment || app.tlsSpoofEnabled) {
     tricks['mixed-sni-case'] = app.tlsMixedSniCase;
-  }
-  if (app.tlsPadding) {
-    tricks['enable-padding'] = true;
-    tricks['padding-size'] = app.tlsPaddingSize;
   }
   if (app.tlsSpoofEnabled && app.tlsSpoofSni.trim().isNotEmpty) {
     tricks['spoof-sni'] = app.tlsSpoofSni.trim();

@@ -64,22 +64,15 @@ need a run on the phone (see the release notes).
   Real download probing uses Hiddify SpeedTest (`speed.cloudflare.com`); URL
   availability checks use the configured Russian address only.
 - Engine & compatibility settings:
-  - WARP chain: optional `extra_security` or `unblocker` hop using a free
-    Cloudflare WARP account registered by the core; modes `warp_auto`, `warp`
-    (WireGuard), `warp_awg` (AmneziaWG) and `warp_masque`. `unblocker` is the
-    recommended role for the bridge topology (route-01 keeps its RU-direct
-    routing); `extra_security` hides destinations from route-01.
-  - Xray-compatible parsing flag (`use-xray-core-when-possible`).
-  - Extended TLS tricks: fragment size/sleep, mixed-case SNI, ClientHello
-    padding with size range, SNI spoof with method (wrong-sequence,
-    wrong-checksum, wrong-ack, wrong-md5, wrong-timestamp, fake-ttl) and TTL.
-  - Protocol labels for DNSTT, MasterDNS, Soar, AmneziaWG, WARP, GooseRelay,
-    Psiphon, Sudoku; transport suffixes for VLESS · XHTTP/mKCP/XDRIVE.
-  - DNS tunnel preparation: DNSTT/MasterDNS/Soar hidden helpers are excluded
-    from the selectable node list, the visible backend is labeled as the tunnel,
-    and a manual emergency selector is available in Settings. DNS tunnels are
-    excluded from the normal auto-quality ranking while any ordinary node has a
-    working URL-test delay, but remain the fallback when none does.
+  - Extended TLS tricks that Hiddify-core actually applies: fragment
+    size/sleep and mixed-case SNI for TLS WebSocket/gRPC/HTTPUpgrade/XHTTP/HTTP
+    outbounds, plus SNI spoof with method (wrong-sequence, wrong-checksum,
+    wrong-ack, wrong-md5, wrong-timestamp, fake-ttl) and TTL for TLS-over-TCP
+    outbounds (except REALITY/QUIC).
+  - Protocol labels for AmneziaWG, GooseRelay, Psiphon, Sudoku; transport
+    suffixes for VLESS · XHTTP/mKCP/XDRIVE.
+  - WARP, the Xray-compatible parser flag and DNS tunnels are intentionally not
+    exposed.
 - Manual ping check ("Проверить пинг" on the Servers tab) re-tests all servers
   of the active subscriptions.
 - Russian domains direct, everything else through the selected proxy, or

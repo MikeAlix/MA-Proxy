@@ -2743,170 +2743,6 @@ class _AppAvatar extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// WARP chain dialog
-
-Future<void> showWarpChainDialog(
-  BuildContext context,
-  AppController controller,
-) async {
-  await showDialog<void>(
-    context: context,
-    builder: (_) => _WarpChainDialog(controller: controller),
-  );
-}
-
-class _WarpChainDialog extends StatefulWidget {
-  const _WarpChainDialog({required this.controller});
-
-  final AppController controller;
-
-  @override
-  State<_WarpChainDialog> createState() => _WarpChainDialogState();
-}
-
-class _WarpChainDialogState extends State<_WarpChainDialog> {
-  late String _role;
-  late String _mode;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _role = widget.controller.settings.warpChainRole;
-    _mode = widget.controller.settings.warpMode;
-  }
-
-  Future<void> _apply() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    try {
-      await widget.controller.setWarpChain(role: _role, mode: _mode);
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    return AlertDialog(
-      title: Text(l.warpDialogTitle),
-      contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l.warpHint,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.35,
-                  color: AppColors.muted(
-                    Theme.of(context).brightness == Brightness.dark,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _ChoiceRow(
-                icon: Icons.shield_outlined,
-                title: l.warpRoleUnblocker,
-                subtitle: l.warpRoleUnblockerSubtitle,
-                subtitleMaxLines: 4,
-                selected: _role == 'unblocker',
-                onTap: () => setState(() => _role = 'unblocker'),
-                trailing: _RadioMark(selected: _role == 'unblocker'),
-              ),
-              const SizedBox(height: 8),
-              _ChoiceRow(
-                icon: Icons.visibility_off_outlined,
-                title: l.warpRoleExtraSecurity,
-                subtitle: l.warpRoleExtraSecuritySubtitle,
-                subtitleMaxLines: 4,
-                selected: _role == 'extra_security',
-                onTap: () => setState(() => _role = 'extra_security'),
-                trailing: _RadioMark(selected: _role == 'extra_security'),
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l.settingsWarpMode,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
-                    color: AppColors.muted(
-                      Theme.of(context).brightness == Brightness.dark,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              _ChoiceRow(
-                icon: Icons.auto_awesome_rounded,
-                title: l.warpModeAuto,
-                subtitle: l.warpModeAutoSubtitle,
-                subtitleMaxLines: 2,
-                dense: true,
-                selected: _mode == 'warp_auto',
-                onTap: () => setState(() => _mode = 'warp_auto'),
-                trailing: _RadioMark(selected: _mode == 'warp_auto'),
-              ),
-              const SizedBox(height: 6),
-              _ChoiceRow(
-                icon: Icons.lock_outline_rounded,
-                title: l.warpModeWireguard,
-                subtitle: l.warpModeWireguardSubtitle,
-                subtitleMaxLines: 2,
-                dense: true,
-                selected: _mode == 'warp',
-                onTap: () => setState(() => _mode = 'warp'),
-                trailing: _RadioMark(selected: _mode == 'warp'),
-              ),
-              const SizedBox(height: 6),
-              _ChoiceRow(
-                icon: Icons.blur_on_rounded,
-                title: l.warpModeAwg,
-                subtitle: l.warpModeAwgSubtitle,
-                subtitleMaxLines: 2,
-                dense: true,
-                selected: _mode == 'warp_awg',
-                onTap: () => setState(() => _mode = 'warp_awg'),
-                trailing: _RadioMark(selected: _mode == 'warp_awg'),
-              ),
-              const SizedBox(height: 6),
-              _ChoiceRow(
-                icon: Icons.http_rounded,
-                title: l.warpModeMasque,
-                subtitle: l.warpModeMasqueSubtitle,
-                subtitleMaxLines: 2,
-                dense: true,
-                selected: _mode == 'warp_masque',
-                onTap: () => setState(() => _mode = 'warp_masque'),
-                trailing: _RadioMark(selected: _mode == 'warp_masque'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        _DialogCancelButton(),
-        FilledButton(
-          onPressed: _saving ? null : _apply,
-          style: FilledButton.styleFrom(
-            enabledMouseCursor: SystemMouseCursors.click,
-          ),
-          child: Text(l.apply),
-        ),
-      ],
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
 // Advanced TLS parameters dialog
 
 Future<void> showTlsAdvancedDialog(
@@ -2931,11 +2767,9 @@ class _TlsAdvancedDialog extends StatefulWidget {
 class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
   late final TextEditingController _fragmentSize;
   late final TextEditingController _fragmentSleep;
-  late final TextEditingController _paddingSize;
   late final TextEditingController _spoofSni;
   late final TextEditingController _spoofTtl;
   late bool _mixedSniCase;
-  late bool _padding;
   late bool _spoof;
   late String _method;
   String? _error;
@@ -2947,11 +2781,9 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
     final s = widget.controller.settings;
     _fragmentSize = TextEditingController(text: s.tlsFragmentSize);
     _fragmentSleep = TextEditingController(text: s.tlsFragmentSleep);
-    _paddingSize = TextEditingController(text: s.tlsPaddingSize);
     _spoofSni = TextEditingController(text: s.tlsSpoofSni);
     _spoofTtl = TextEditingController(text: '${s.tlsSpoofTtl}');
     _mixedSniCase = s.tlsMixedSniCase;
-    _padding = s.tlsPadding;
     _spoof = s.tlsSpoofEnabled;
     _method = s.tlsSpoofMethod;
   }
@@ -2960,7 +2792,6 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
   void dispose() {
     _fragmentSize.dispose();
     _fragmentSleep.dispose();
-    _paddingSize.dispose();
     _spoofSni.dispose();
     _spoofTtl.dispose();
     super.dispose();
@@ -2973,13 +2804,6 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
     final sleep = normalizeRange(_fragmentSleep.text, '', max: 60000);
     if (size.isEmpty || sleep.isEmpty) {
       setState(() => _error = l.tlsAdvancedInvalidRange);
-      return;
-    }
-    final padding = _padding
-        ? normalizeRange(_paddingSize.text, '', max: 16000)
-        : normalizeRange(_paddingSize.text, '1200-1500', max: 16000);
-    if (padding.isEmpty) {
-      setState(() => _error = l.tlsAdvancedInvalidPadding);
       return;
     }
     final ttl = int.tryParse(_spoofTtl.text.trim());
@@ -3001,8 +2825,6 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
         fragmentSize: size,
         fragmentSleep: sleep,
         mixedSniCase: _mixedSniCase,
-        padding: _padding,
-        paddingSize: padding,
         spoof: _spoof,
         spoofSni: sni.isEmpty ? 'www.google.com' : sni,
         spoofMethod: _method,
@@ -3072,21 +2894,6 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
                 value: _mixedSniCase,
                 onChanged: (v) => setState(() => _mixedSniCase = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(l.tlsPadding, style: const TextStyle(fontSize: 13)),
-                value: _padding,
-                onChanged: (v) => setState(() => _padding = v),
-              ),
-              TextField(
-                controller: _paddingSize,
-                enabled: _padding,
-                decoration: InputDecoration(
-                  labelText: l.tlsPaddingSize,
-                  hintText: l.tlsFragmentRangeHint,
-                ),
-              ),
               const SizedBox(height: 4),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -3147,90 +2954,6 @@ class _TlsAdvancedDialogState extends State<_TlsAdvancedDialog> {
           child: Text(l.apply),
         ),
       ],
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// DNS tunnels dialog
-
-Future<void> showDnsTunnelsDialog(
-  BuildContext context,
-  AppController controller,
-) async {
-  final nodes = controller.dnsTunnelNodes;
-  if (nodes.isEmpty) {
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        final l = L.of(context);
-        return AlertDialog(
-          title: Text(l.dnsTunnelsDialogTitle),
-          content: Text('${l.dnsTunnelsDialogBody}\n\n${l.dnsTunnelsNoNodes}'),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.apply),
-            ),
-          ],
-        );
-      },
-    );
-    return;
-  }
-  final selected = await showDialog<VpnNode>(
-    context: context,
-    builder: (_) => _DnsTunnelsDialog(nodes: nodes),
-  );
-  if (selected == null || !context.mounted) return;
-  await runUiAction(context, () => controller.selectNode(selected));
-}
-
-class _DnsTunnelsDialog extends StatelessWidget {
-  const _DnsTunnelsDialog({required this.nodes});
-
-  final List<VpnNode> nodes;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    return AlertDialog(
-      title: Text(l.dnsTunnelsDialogTitle),
-      contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l.dnsTunnelsDialogBody,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.35,
-                  color: AppColors.muted(
-                    Theme.of(context).brightness == Brightness.dark,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (final node in nodes) ...[
-                _ChoiceRow(
-                  icon: Icons.dns_outlined,
-                  title: node.name,
-                  subtitle: '${node.protocol} · ${node.sourceName}',
-                  subtitleMaxLines: 2,
-                  dense: true,
-                  onTap: () => Navigator.of(context).pop(node),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                ),
-                const SizedBox(height: 6),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [_DialogCancelButton()],
     );
   }
 }

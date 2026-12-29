@@ -251,57 +251,11 @@ class L {
   );
   String get settingsEngine =>
       _t('Ядро и совместимость', 'Engine & compatibility');
-  String get settingsWarpChain => _t('WARP-цепочка', 'WARP chain');
-  String get settingsWarpChainSubtitle => _t(
-    'Бесплатный WARP без аккаунта: дополнительный слой поверх VPN',
-    'Free WARP without an account: an extra hop around the VPN',
-  );
-  String get settingsWarpMode => _t('Режим WARP', 'WARP mode');
-  String get warpDialogTitle => _t('WARP-цепочка', 'WARP chain');
-  String get warpRoleUnblocker =>
-      _t('После VPN — обход блокировок', 'After VPN — unblock');
-  String get warpRoleUnblockerSubtitle => _t(
-    'Основной профиль подключается через WARP. Российские адреса на route-01 остаются напрямую.',
-    'The main profile connects through WARP. Russian addresses on route-01 stay direct.',
-  );
-  String get warpRoleExtraSecurity =>
-      _t('Перед VPN — скрыть IP', 'Before VPN — hide IP');
-  String get warpRoleExtraSecuritySubtitle => _t(
-    'Сайты видят IP Cloudflare, а не ваш. Маршрутизация российских адресов на route-01 при этом не работает.',
-    'Websites see a Cloudflare IP, not yours. Russian routing on route-01 will not apply.',
-  );
-  String get warpModeAuto => _t('WARP Auto', 'WARP Auto');
-  String get warpModeAutoSubtitle => _t(
-    'Пробует WireGuard, AmneziaWG и MASQUE, оставляет самый быстрый',
-    'Tries WireGuard, AmneziaWG and MASQUE, keeps the fastest',
-  );
-  String get warpModeWireguard => _t('WARP · WireGuard', 'WARP · WireGuard');
-  String get warpModeWireguardSubtitle =>
-      _t('Обычный WireGuard', 'Plain WireGuard');
-  String get warpModeAwg => _t('WARP · AmneziaWG', 'WARP · AmneziaWG');
-  String get warpModeAwgSubtitle =>
-      _t('WireGuard с обфускацией', 'Obfuscated WireGuard');
-  String get warpModeMasque => _t('WARP · MASQUE', 'WARP · MASQUE');
-  String get warpModeMasqueSubtitle => _t(
-    'Туннель через HTTP/2 или HTTP/3, помогает при блокировке UDP',
-    'HTTP/2 or HTTP/3 tunnel, survives UDP blocking',
-  );
-  String get warpHint => _t(
-    'WARP бесплатный, аккаунт не нужен. Первый запуск может занять несколько секунд, скорость и пинг могут измениться.',
-    'WARP is free and needs no account. First start may take a few seconds; speed and ping may change.',
-  );
-  String get warpOffSubtitle => _t('Выкл.', 'Off');
-  String get settingsXrayParsing =>
-      _t('Xray-совместимый разбор', 'Xray-compatible parsing');
-  String get settingsXrayParsingSubtitle => _t(
-    'Флаг use-xray-core-when-possible для импорта Xray-ссылок',
-    'use-xray-core-when-possible flag for importing Xray links',
-  );
   String get settingsTlsAdvanced =>
       _t('Дополнительные TLS-параметры', 'Advanced TLS parameters');
   String get settingsTlsAdvancedSubtitle => _t(
-    'Фрагментация, padding, spoof SNI',
-    'Fragmentation, padding, SNI spoof',
+    'Фрагментация и spoof SNI',
+    'Fragmentation and SNI spoof',
   );
   String get tlsAdvancedDialogTitle =>
       _t('Дополнительные TLS-параметры', 'Advanced TLS parameters');
@@ -309,23 +263,17 @@ class L {
   String get tlsFragmentSleep => _t('Задержка фрагмента', 'Fragment sleep');
   String get tlsFragmentRangeHint => _t('например 10-100', 'e.g. 10-100');
   String get tlsMixedSniCase => _t('Mixed-case SNI', 'Mixed-case SNI');
-  String get tlsPadding => _t('Padding ClientHello', 'ClientHello padding');
-  String get tlsPaddingSize => _t('Размер padding', 'Padding size');
   String get tlsSpoof => _t('Spoof SNI', 'SNI spoof');
   String get tlsSpoofSni => _t('Фальшивый SNI', 'Fake SNI');
   String get tlsSpoofMethod => _t('Метод spoof', 'Spoof method');
   String get tlsSpoofTtl => _t('TTL для fake-ttl', 'TTL for fake-ttl');
   String get tlsAdvancedHint => _t(
-    'Фрагментация включается переключателем выше. Padding требует uTLS. Spoof: fake-ttl работает на Android/Linux без root; остальные методы — на Windows с правами администратора.',
-    'Fragmentation is enabled by the switch above. Padding needs uTLS. Spoof: fake-ttl works on Android/Linux without root; other methods need administrator rights on Windows.',
+    'Фрагментация и mixed-case SNI применяются к TLS-транспортам WebSocket/gRPC/HTTPUpgrade/XHTTP/HTTP; spoof — к TLS over TCP, кроме REALITY и QUIC, и не сочетается с фрагментацией. Fake-ttl работает на Android/Linux без root; остальные методы — на Windows с правами администратора.',
+    'Fragmentation and mixed-case SNI apply to TLS WebSocket/gRPC/HTTPUpgrade/XHTTP/HTTP transports; spoof applies to TLS over TCP, except REALITY and QUIC, and cannot be combined with fragmentation. Fake-ttl works on Android/Linux without root; other methods need administrator rights on Windows.',
   );
   String get tlsAdvancedInvalidRange => _t(
     'Укажите диапазон вида 10-100: числа от 1 до 60000.',
     'Enter a range like 10-100: numbers from 1 to 60000.',
-  );
-  String get tlsAdvancedInvalidPadding => _t(
-    'Размер padding — диапазон вида 1200-1500: числа от 1 до 16000.',
-    'Padding size is a range like 1200-1500: numbers from 1 to 16000.',
   );
   String get tlsAdvancedInvalidTtl => _t(
     'TTL должен быть числом от 1 до 255.',
@@ -334,25 +282,6 @@ class L {
   String get tlsAdvancedInvalidSni => _t(
     'Укажите фальшивый SNI, например www.google.com.',
     'Enter a fake SNI, for example www.google.com.',
-  );
-  String get dnsTunnelsTitle => _t('DNS-туннели', 'DNS tunnels');
-  String get dnsTunnelsNone => _t(
-    'В подписке нет DNSTT, MasterDNS или Soar',
-    'No DNSTT, MasterDNS or Soar in the subscription',
-  );
-  String dnsTunnelsAvailable(int count) => _t(
-    'Доступно: $count. Медленно, только TCP — аварийный вариант',
-    'Available: $count. Slow, TCP-only — emergency option',
-  );
-  String get dnsTunnelsDialogTitle => _t('DNS-туннели', 'DNS tunnels');
-  String get dnsTunnelsDialogBody => _t(
-    'DNS-туннели передают трафик через DNS-запросы. Они очень медленные и подходят только как аварийный канал, когда остальное заблокировано. Серверная часть должна быть настроена отдельно.',
-    'DNS tunnels carry traffic through DNS queries. They are very slow and are only an emergency channel when everything else is blocked. The server side must be set up separately.',
-  );
-  String get dnsTunnelsSelect => _t('Выбрать', 'Select');
-  String get dnsTunnelsNoNodes => _t(
-    'В текущей подписке нет DNS-туннельных узлов. Добавьте подписку или конфиг с dnst://, masterdns:// или slipnet://.',
-    'The current subscription has no DNS tunnel nodes. Add a subscription or config with dnst://, masterdns:// or slipnet://.',
   );
   String get settingsDiagnostics => _t('Диагностика', 'Diagnostics');
   String get settingsDiagnosticsSubtitle => _t(

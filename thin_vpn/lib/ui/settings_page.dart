@@ -47,11 +47,6 @@ class SettingsPage extends StatelessWidget {
             ? l.domainAllProxyShort
             : l.domainRuDirectShort;
         final autoUpdateSubtitle = _autoUpdateSubtitle(l, controller, settings);
-        final divider = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Divider(height: 1, color: AppColors.border(dark)),
-        );
-
         return CenteredPage(
           child: ListView(
             key: const PageStorageKey<String>('settings_scroll'),
@@ -494,51 +489,11 @@ class SettingsPage extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    _ResilienceSwitchRow(
-                      icon: Icons.security_rounded,
-                      title: l.settingsWarpChain,
-                      subtitle: l.settingsWarpChainSubtitle,
-                      value: settings.warpChainEnabled,
-                      onChanged: (value) => runUiAction(
-                        context,
-                        () => controller.setWarpChainEnabled(value),
-                      ),
-                    ),
-                    divider,
-                    _NavRow(
-                      icon: Icons.tune_rounded,
-                      title: l.settingsWarpMode,
-                      subtitle: _warpSubtitle(l, settings),
-                      onTap: () => showWarpChainDialog(context, controller),
-                    ),
-                    divider,
-                    _ResilienceSwitchRow(
-                      icon: Icons.code_rounded,
-                      title: l.settingsXrayParsing,
-                      subtitle: l.settingsXrayParsingSubtitle,
-                      value: settings.xrayCoreWhenPossible,
-                      onChanged: (value) => runUiAction(
-                        context,
-                        () => controller.setXrayCoreWhenPossible(value),
-                      ),
-                    ),
-                    divider,
                     _NavRow(
                       icon: Icons.enhanced_encryption_rounded,
                       title: l.settingsTlsAdvanced,
                       subtitle: _tlsAdvancedSummary(l, settings),
                       onTap: () => showTlsAdvancedDialog(context, controller),
-                    ),
-                    divider,
-                    _NavRow(
-                      icon: Icons.dns_outlined,
-                      title: l.dnsTunnelsTitle,
-                      subtitle: controller.hasDnsTunnelNodes
-                          ? l.dnsTunnelsAvailable(
-                              controller.dnsTunnelNodes.length,
-                            )
-                          : l.dnsTunnelsNone,
-                      onTap: () => showDnsTunnelsDialog(context, controller),
                     ),
                   ],
                 ),
@@ -1988,26 +1943,11 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
   }
 }
 
-String _warpSubtitle(L l, AppSettings s) {
-  if (!s.warpChainEnabled) return l.warpOffSubtitle;
-  final role = s.warpChainRole == 'extra_security'
-      ? l.warpRoleExtraSecurity
-      : l.warpRoleUnblocker;
-  final mode = switch (s.warpMode) {
-    'warp' => l.warpModeWireguard,
-    'warp_awg' => l.warpModeAwg,
-    'warp_masque' => l.warpModeMasque,
-    _ => l.warpModeAuto,
-  };
-  return '$role · $mode';
-}
-
 String _tlsAdvancedSummary(L l, AppSettings s) {
   final parts = <String>[];
   if (s.tlsFragment) {
     parts.add('Frag ${s.tlsFragmentSize} / ${s.tlsFragmentSleep}');
   }
-  if (s.tlsPadding) parts.add('Padding ${s.tlsPaddingSize}');
   if (s.tlsSpoofEnabled) parts.add('Spoof ${s.tlsSpoofMethod}');
   return parts.isEmpty ? l.settingsTlsAdvancedSubtitle : parts.join(' · ');
 }

@@ -77,42 +77,25 @@ APK и Windows portable ZIP в Git не коммитятся: они публи�
 - Для нового канала публикации (Google Play) используйте Play App Signing; не заменяйте ключ без
   плана сохранения обновлений уже установленных APK.
 
-## Проверки текущей версии 1.7.0
+## Проверки текущей версии 1.8.0
 
-- **WARP-цепочка:** в `AppSettings` добавлены `warpChainEnabled`, `warpChainRole`
-  (`unblocker`/`extra_security`), `warpMode` (`warp_auto`/`warp`/`warp_awg`/`warp_masque`);
-  `buildHiddifySettingsJson` передаёт `chain-status` и объект `unblocker`/`extra-security`
-  с `mode`. В настройках — переключатель, выбор роли и транспорта в диалоге. Для bridge
-  рекомендуется `unblocker` (RU-direct на route-01 сохраняется); `extra_security` скрывает
-  адреса от route-01. Живое подключение WARP в этом прогоне не проверялось.
-- **Xray-совместимый разбор:** добавлен `xrayCoreWhenPossible` → `use-xray-core-when-possible`.
-  В Hiddify-core 6.2.1 флаг пробрасывается в `ray2sing`, но Xray-ветка там отключена
-  (`if false && ...`); XHTTP/mKCP/XDRIVE разбираются нативными парсерами. Проверено
-  `scripts/verify-core-link-import.ps1`: все три ссылки и DNS-туннельные `dnst://` дают
-  ожидаемые outbound-ы (`vless` с transport `xhttp`/`mkcp`/`xdrive`, `dnstt`+`socks`,
-  `masterdns`). Скрипт можно запускать повторно.
-- **Расширенные TLS-параметры:** `tlsFragmentSize`, `tlsFragmentSleep`, `tlsMixedSniCase`,
-  `tlsPadding`, `tlsPaddingSize`, `tlsSpoofEnabled`, `tlsSpoofSni`, `tlsSpoofMethod`,
-  `tlsSpoofTtl`; JSON `tls-tricks` с `enable-fragment`, `fragment-size`, `fragment-sleep`,
-  `mixed-sni-case`, `enable-padding`, `padding-size`, `spoof-sni`, `spoof-method`,
-  `spoof-ttl`. Диапазоны нормализуются/валидируются (`normalizeRange`), TTL 1..255.
-  По умолчанию блок `tls-tricks` не отправляется, как и раньше.
-- **Подписи протоколов:** DNSTT, MasterDNS, Soar, AmneziaWG, WARP, MASQUE, GooseRelay,
-  Psiphon, Sudoku; для VLESS/VMess/Trojan показывается транспорт (XHTTP, mKCP, XDRIVE,
-  WebSocket, gRPC и т.д.).
-- **Подготовка DNS-туннелей:** скрытые helper-узлы с `§hide§` исключаются из списка
-  выбираемых узлов; видимый SOCKS/SSH backend с detour на DNSTT получает тип DNSTT.
-  DNS-туннели исключаются из обычного автовыбора, пока есть обычные узлы с валидным
-  URL-тестом; если таких нет — становятся fallback. В настройках есть информационный
-  диалог и ручной выбор аварийного DNS-туннеля. Серверная часть не реализовывалась.
-- `flutter analyze --no-fatal-infos --no-fatal-warnings`: 0 ошибок/предупреждений, 53 info;
-  `flutter test`: 29/29 (добавлены тесты WARP JSON/round-trip, Xray-флага, расширенных TLS,
-  подписей/транспортов, DNS-туннельных helper-ов).
-- Windows: PE `1.7.0+17`; Android: `versionName 1.7.0`, `versionCode 2017`, `minSdk 24`,
-  `targetSdk 36`; подпись прежним сертификатом; v2/v3 подтверждены, JAR v1 для API 21–23;
-  `zipalign -P 16` успешен. Основной Android APK — компактный arm64.
-- Границы: Android APK не устанавливался на реальное устройство в этом прогоне; WARP-цепочка
-  и расширенные TLS-трюки не проверялись живым подключением (нужна сеть/подписка).
+- Удалены WARP-цепочка и все её настройки: `warpChainEnabled`, `warpChainRole`, `warpMode`,
+  `effectiveChainStatus`, `chain-status`, `unblocker`/`extra-security`; UI и диалог WARP удалены.
+  WARP-логика остаётся в ядре, но MA Proxy её больше не запрашивает.
+- Удалён Xray-совместимый флаг `xrayCoreWhenPossible` / `use-xray-core-when-possible` и его UI.
+- Удалена поддержка DNS-туннелей: нет UI-селектора, `dnsTunnelNodes`, специальных подписей
+  DNSTT/MasterDNS/Soar и исключения из автовыбора. При разборе конфигурации DNS-tunnel
+  транспорты и их detour-backend скрываются из списка узлов.
+- TLS: оставлены только параметры, которые Hiddify-core реально применяет:
+  `tlsFragmentSize`, `tlsFragmentSleep`, `tlsMixedSniCase` (TLS WebSocket/gRPC/HTTPUpgrade/
+  XHTTP/HTTP), `tlsSpoofEnabled`, `tlsSpoofSni`, `tlsSpoofMethod`, `tlsSpoofTtl`
+  (TLS-over-TCP, кроме REALITY/QUIC, не сочетается с фрагментацией). `tlsPadding`,
+  `tlsPaddingSize`, `enable-padding` и `padding-size` удалены: ветка padding в ядре отключена.
+- `flutter test`: 28/28 (добавлены регрессии на отсутствие WARP/Xray/padding в JSON и
+  скрытие DNS-tunnel узлов/backend-ов); `flutter analyze --no-fatal-infos --no-fatal-warnings`:
+  0 ошибок/предупреждений, 52 info.
+- Версия: `1.8.0+18`; Android versionCode = `2000 + 18 = 2018`.
+- Границы: APK/Windows-сборка в этом прогоне не пересобирались и на устройствах не проверялись.
 
 ## Проверки версии 1.6.0
 

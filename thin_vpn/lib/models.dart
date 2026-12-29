@@ -51,18 +51,8 @@ String protocolLabel(String type) {
       return 'Tor';
     case 'shadowquic':
       return 'ShadowQUIC';
-    case 'dnstt':
-      return 'DNSTT';
-    case 'masterdns':
-      return 'MasterDNS';
-    case 'soar':
-      return 'Soar';
     case 'awg':
       return 'AmneziaWG';
-    case 'warp':
-      return 'WARP';
-    case 'masque':
-      return 'MASQUE';
     case 'gooserelay':
       return 'GooseRelay';
     case 'psiphon':
@@ -102,12 +92,8 @@ String transportLabel(String type) {
   }
 }
 
-/// Outbound/endpoint types of DNS tunnels.  They are valid proxies but are
-/// very slow and only carry TCP; MA Proxy keeps them for manual/emergency use.
-const dnsTunnelTypes = <String>{'dnstt', 'masterdns', 'soar'};
-
-bool isDnsTunnelType(String type) =>
-    dnsTunnelTypes.contains(type.toLowerCase());
+/// DNS-tunnel transports are intentionally not exposed by MA Proxy.
+const _unsupportedTunnelTypes = <String>{'dnstt', 'masterdns', 'soar'};
 
 List<Map<String, dynamic>> _maps(dynamic value) {
   if (value is! List) return const [];
@@ -187,15 +173,15 @@ class VpnProfile {
       return '';
     }
 
-    String effectiveType(Map<String, dynamic> item) {
-      final own = item['type']?.toString() ?? 'proxy';
+    bool usesUnsupportedTunnel(Map<String, dynamic> item) {
+      final own = item['type']?.toString().toLowerCase() ?? 'proxy';
+      if (_unsupportedTunnelTypes.contains(own)) return true;
       final detour = item['detour'];
       if (detour is String) {
-        final targetType = byTag[detour]?['type']?.toString() ?? '';
-        if (dnsTunnelTypes.contains(targetType.toLowerCase()))
-          return targetType;
+        final target = byTag[detour]?['type']?.toString().toLowerCase() ?? '';
+        return _unsupportedTunnelTypes.contains(target);
       }
-      return own;
+      return false;
     }
 
     for (final outbound in outbounds) {
@@ -204,11 +190,12 @@ class VpnProfile {
       // Hiddify marks helper outbounds (for example the DNSTT tunnel behind a
       // visible SOCKS backend) with §hide§.  They are not selectable nodes.
       if (tag.contains('§hide§')) continue;
+      if (usesUnsupportedTunnel(outbound)) continue;
       result.add(
         VpnNode(
           profileId: id,
           originalTag: tag,
-          type: effectiveType(outbound),
+          type: outbound['type']?.toString() ?? 'proxy',
           name: cleanDisplayTag(tag),
           sourceName: name,
           transport: transportOf(outbound),
@@ -219,11 +206,12 @@ class VpnProfile {
       final tag = endpoint['tag'];
       if (tag is! String) continue;
       if (tag.contains('§hide§')) continue;
+      if (usesUnsupportedTunnel(endpoint)) continue;
       result.add(
         VpnNode(
           profileId: id,
           originalTag: tag,
-          type: effectiveType(endpoint),
+          type: endpoint['type']?.toString() ?? 'proxy',
           name: cleanDisplayTag(tag),
           sourceName: name,
           transport: transportOf(endpoint),

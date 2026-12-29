@@ -44,15 +44,9 @@ class AppSettings {
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
     this.tlsFragment = false,
-    this.warpChainEnabled = false,
-    this.warpChainRole = 'unblocker',
-    this.warpMode = 'warp_auto',
-    this.xrayCoreWhenPossible = false,
     this.tlsFragmentSize = '10-100',
     this.tlsFragmentSleep = '50-200',
     this.tlsMixedSniCase = true,
-    this.tlsPadding = false,
-    this.tlsPaddingSize = '1200-1500',
     this.tlsSpoofEnabled = false,
     this.tlsSpoofSni = 'www.google.com',
     this.tlsSpoofMethod = 'wrong-sequence',
@@ -89,26 +83,6 @@ class AppSettings {
   bool tlsFragment;
 
   // -------------------------------------------------------------------------
-  // WARP chain (Hiddify-core `chain-status` + `extra-security`/`unblocker`).
-
-  /// Enables a WARP hop around the main profile. No WARP account or server is
-  /// required; the core registers a free account itself.
-  bool warpChainEnabled;
-
-  /// `unblocker` (WARP after the main profile, keeps route-01's RU split) or
-  /// `extra_security` (WARP before the main profile, hides destinations).
-  String warpChainRole;
-
-  /// `warp_auto`, `warp` (WireGuard), `warp_awg` (AmneziaWG), `warp_masque`.
-  String warpMode;
-
-  // -------------------------------------------------------------------------
-  // Hiddify-core parser compatibility.
-
-  /// Hiddify setting `use-xray-core-when-possible`.
-  bool xrayCoreWhenPossible;
-
-  // -------------------------------------------------------------------------
   // Extended TLS tricks (`tls-tricks` in Hiddify settings).
 
   /// `fragment-size` for TLS fragmentation, e.g. `10-100`.
@@ -119,12 +93,6 @@ class AppSettings {
 
   /// Mixed-case SNI; applied whenever any TLS trick block is active.
   bool tlsMixedSniCase;
-
-  /// TLS ClientHello padding extension (needs uTLS; core falls back to uTLS).
-  bool tlsPadding;
-
-  /// `padding-size`, e.g. `1200-1500` (1..16000).
-  String tlsPaddingSize;
 
   /// Fake ClientHello before the real one (`spoof-sni`/`spoof-method`).
   bool tlsSpoofEnabled;
@@ -139,13 +107,6 @@ class AppSettings {
   /// TTL for the `fake-ttl` method (1..255; 0 = core default 8).
   int tlsSpoofTtl;
 
-  static const warpRoles = <String>['unblocker', 'extra_security'];
-  static const warpModes = <String>[
-    'warp_auto',
-    'warp',
-    'warp_awg',
-    'warp_masque',
-  ];
   static const spoofMethods = <String>[
     'wrong-sequence',
     'wrong-checksum',
@@ -155,13 +116,7 @@ class AppSettings {
     'fake-ttl',
   ];
 
-  /// Value sent as Hiddify `chain-status`.
-  String get effectiveChainStatus {
-    if (!warpChainEnabled) return 'off';
-    return warpChainRole == 'extra_security' ? 'extra_security' : 'unblocker';
-  }
-
-  bool get hasTlsTricks => tlsFragment || tlsPadding || tlsSpoofEnabled;
+  bool get hasTlsTricks => tlsFragment || tlsSpoofEnabled;
 
   /// Windows: executable paths of the apps whose traffic should go through the
   /// proxy (Hiddify `route-rule` process matching).
@@ -216,15 +171,9 @@ class AppSettings {
     'mobileProfile': mobileProfile,
     'russianTestUrl': normalizedTestUrl,
     'tlsFragment': tlsFragment,
-    'warpChainEnabled': warpChainEnabled,
-    'warpChainRole': warpChainRole,
-    'warpMode': warpMode,
-    'xrayCoreWhenPossible': xrayCoreWhenPossible,
     'tlsFragmentSize': tlsFragmentSize,
     'tlsFragmentSleep': tlsFragmentSleep,
     'tlsMixedSniCase': tlsMixedSniCase,
-    'tlsPadding': tlsPadding,
-    'tlsPaddingSize': tlsPaddingSize,
     'tlsSpoofEnabled': tlsSpoofEnabled,
     'tlsSpoofSni': tlsSpoofSni,
     'tlsSpoofMethod': tlsSpoofMethod,
@@ -241,8 +190,6 @@ class AppSettings {
         ? rawUpdate.toInt()
         : int.tryParse(rawUpdate?.toString() ?? '') ?? 60;
     final fragment = json['tlsFragment'] == true;
-    final role = json['warpChainRole']?.toString();
-    final warpMode = json['warpMode']?.toString();
     final spoofMethod = json['tlsSpoofMethod']?.toString();
     final spoofTtlRaw = json['tlsSpoofTtl'];
     final spoofTtl = spoofTtlRaw is num
@@ -266,10 +213,6 @@ class AppSettings {
       russianTestUrl:
           json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,
       tlsFragment: fragment,
-      warpChainEnabled: json['warpChainEnabled'] == true,
-      warpChainRole: warpRoles.contains(role) ? role! : 'unblocker',
-      warpMode: warpModes.contains(warpMode) ? warpMode! : 'warp_auto',
-      xrayCoreWhenPossible: json['xrayCoreWhenPossible'] == true,
       tlsFragmentSize: normalizeRange(
         json['tlsFragmentSize']?.toString(),
         '10-100',
@@ -284,12 +227,6 @@ class AppSettings {
       tlsMixedSniCase: json.containsKey('tlsMixedSniCase')
           ? json['tlsMixedSniCase'] == true
           : fragment,
-      tlsPadding: json['tlsPadding'] == true,
-      tlsPaddingSize: normalizeRange(
-        json['tlsPaddingSize']?.toString(),
-        '1200-1500',
-        max: 16000,
-      ),
       tlsSpoofEnabled: json['tlsSpoofEnabled'] == true,
       tlsSpoofSni: spoofSni.isEmpty ? 'www.google.com' : spoofSni,
       tlsSpoofMethod: spoofMethods.contains(spoofMethod)
