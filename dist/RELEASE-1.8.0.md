@@ -14,8 +14,6 @@
 - удалены нерабочие TLS padding-параметры;
 - оставлены fragment size/sleep + mixed-case SNI и spoof SNI/method/TTL с их
   реальными ограничениями по протоколам;
-- Mieru-outbound Hiddify-core не передаёт `mtu`/`traffic-pattern`; для UDP-транспорта
-  Mieru используй `mtu: 1400` на сервере;
 - `flutter analyze`: 0 ошибок/предупреждений, 52 info; `flutter test`: 28/28.
 
 Подробности — в `docs/releases/v1.8.0.md` и `docs/DEVELOPMENT.md`.
