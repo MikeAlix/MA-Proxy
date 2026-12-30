@@ -255,7 +255,37 @@ class MaVpnService : VpnService() {
         val packages = prefs.getStringSet(PREF_PER_APP_PACKAGES, emptySet()) ?: emptySet()
         if (enabled && packages.isNotEmpty()) {
             if (mode == "include") {
-                packages.forEach { addAllowedPackage(builder, it) }
+                // Android's allow-list path sets the VPN DNS globally: apps that
+                // are not in the list then try to reach that DNS over the
+                // physical network and lose name resolution. Build the same
+                // "only selected apps" policy with the exclude-list path instead:
+                // disallow every installed package except the selected ones.
+                val selected = packages.toSet()
+                val installed = runCatching { packageManager.getInstalledApplications(0) }
+                    .getOrNull()
+                if (installed == null || installed.isEmpty()) {
+                    // Enumeration unavailable: keep the old allow-list fallback.
+                    packages.forEach { addAllowedPackage(builder, it) }
+                    return
+                }
+                val selectedUids = selected.mapNotNull { pkg ->
+                    runCatching { packageManager.getApplicationInfo(pkg, 0).uid }.getOrNull()
+                }.toSet()
+                val disallowed = HashSet<String>()
+                addDisallowedPackage(builder, packageName)
+                disallowed.add(packageName)
+                for (app in installed) {
+                    val pkg = app.packageName ?: continue
+                    if (pkg == packageName || pkg in selected) continue
+                    // Packages sharing a UID cannot be split by Android's VPN;
+                    // keep a selected app's UID inside the tunnel.
+                    if (app.uid in selectedUids) continue
+                    if (disallowed.add(pkg)) addDisallowedPackage(builder, pkg)
+                }
+                Log.i(
+                    TAG,
+                    "per-app include via exclude list: selected=${selected.size} disallowed=${disallowed.size}",
+                )
             } else {
                 packages.forEach { addDisallowedPackage(builder, it) }
                 addDisallowedPackage(builder, packageName)
@@ -276,16 +306,16 @@ class MaVpnService : VpnService() {
         if (packageName == this.packageName) return
         try {
             builder.addAllowedApplication(packageName)
-        } catch (e: PackageManager.NameNotFoundException) {
-            Log.w(TAG, "allowed package not installed: $packageName")
+        } catch (e: Exception) {
+            Log.w(TAG, "allowed package unavailable: $packageName", e)
         }
     }
 
     private fun addDisallowedPackage(builder: Builder, packageName: String) {
         try {
             builder.addDisallowedApplication(packageName)
-        } catch (e: PackageManager.NameNotFoundException) {
-            Log.w(TAG, "disallowed package not installed: $packageName")
+        } catch (e: Exception) {
+            Log.w(TAG, "disallowed package unavailable: $packageName", e)
         }
     }
 

@@ -315,8 +315,8 @@ class L {
   );
   String get settingsAbout => _t('О программе', 'About');
   String get aboutVersion => _t(
-    'Версия 1.8.3 · движок Hiddify-core 6.2.1',
-    'Version 1.8.3 · Hiddify-core 6.2.1 engine',
+    'Версия 1.8.4 · движок Hiddify-core 6.2.1',
+    'Version 1.8.4 · Hiddify-core 6.2.1 engine',
   );
   String get aboutSubtitle =>
       _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
