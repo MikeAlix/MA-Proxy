@@ -19,17 +19,22 @@ void main() {
     expect(settings.selectedNodeTag, isNull);
     expect(settings.mobileProfile, isTrue);
     expect(settings.russianTestUrl, kDefaultRussianTestUrl);
-    expect(settings.tlsFragment, isFalse);
+    expect(settings.tlsFragment, isTrue);
     final json = buildHiddifySettingsJson(settings);
     expect(json, contains('"region":"ru"'));
-    expect(json, isNot(contains('"route-rule"')));
+    expect(json, contains('"route-rule"'));
+    expect(json, contains('ru-direct'));
+    expect(json, contains('.su'));
+    expect(json, contains('.рф'));
+    expect(json, contains('.xn--p1ai'));
     expect(json, contains('"default-proxy":"lowest"'));
     expect(json, contains('"connection-test-url":"https://ya.ru/robots.txt"'));
     expect(
       json,
       contains('"connection-test-urls":["https://ya.ru/robots.txt"]'),
     );
-    expect(json, isNot(contains('"tls-tricks"')));
+    expect(json, contains('"tls-tricks"'));
+    expect(json, contains('"enable-fragment":true'));
     expect(urlTestIntervalSeconds(settings, android: false), 300);
     expect(urlTestIntervalSeconds(settings, android: true), 60);
     expect(
@@ -91,7 +96,8 @@ void main() {
       expect(restored.selectedNodeTag, 'node-b');
       expect(restored.mobileProfile, isTrue);
       expect(restored.russianTestUrl, kDefaultRussianTestUrl);
-      expect(restored.tlsFragment, isFalse);
+      expect(restored.tlsFragment, isTrue);
+      expect(AppSettings.fromJson({'tlsFragment': false}).tlsFragment, isFalse);
 
       final old = AppSettings.fromJson({'themeMode': 'light'});
       expect(old.autoSelect, isTrue);
@@ -181,10 +187,10 @@ void main() {
     expect(json, contains('"spoof-method":"fake-ttl"'));
     expect(json, contains('"spoof-ttl":12'));
 
-    // Defaults keep the old behavior: no tls-tricks block until a trick is on.
+    // Fragmentation is enabled by default; spoof and padding remain opt-in.
     final defaults = buildHiddifySettingsJson(AppSettings());
-    expect(defaults, isNot(contains('"tls-tricks"')));
-    expect(defaults, isNot(contains('"enable-fragment"')));
+    expect(defaults, contains('"enable-fragment":true'));
+    expect(defaults, isNot(contains('"enable-padding"')));
 
     expect(normalizeRange('10-100', 'x', max: 60000), '10-100');
     expect(normalizeRange('5', 'x', max: 60000), '5');

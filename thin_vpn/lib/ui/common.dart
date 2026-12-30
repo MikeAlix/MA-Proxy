@@ -515,10 +515,16 @@ class IconActionButton extends StatelessWidget {
 
 /// Light/dark toggle shown in the Home header (and in the wide rail).
 class ThemeToggleButton extends StatelessWidget {
-  const ThemeToggleButton({super.key, required this.controller, this.size = 42});
+  const ThemeToggleButton({
+    super.key,
+    required this.controller,
+    this.size = 42,
+    this.showLabel = false,
+  });
 
   final AppController controller;
   final double size;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -554,22 +560,40 @@ class ThemeToggleButton extends StatelessWidget {
           child: SizedBox(
             width: size,
             height: size,
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => RotationTransition(
-                  turns: Tween<double>(begin: 0.72, end: 1.0).animate(animation),
-                  child: FadeTransition(opacity: animation, child: child),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween<double>(begin: 0.72, end: 1.0).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    icon,
+                    key: ValueKey<bool>(dark),
+                    size: size * (showLabel ? 0.38 : 0.46),
+                    color: dark ? const Color(0xFFFFD98A) : AppColors.accent(dark),
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  key: ValueKey<bool>(dark),
-                  size: size * 0.46,
-                  color: dark ? const Color(0xFFFFD98A) : AppColors.accent(dark),
-                ),
-              ),
+                if (showLabel) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    l.settingsTheme,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppText.bodyFamily,
+                      fontFamilyFallback: AppText.fallback,
+                      fontSize: 8.5,
+                      height: 1.0,
+                      fontWeight: FontWeight.w600,
+                      color: dark ? const Color(0xFF93A4CC) : AppColors.muted(dark),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

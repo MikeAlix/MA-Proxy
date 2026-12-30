@@ -89,6 +89,20 @@ class SettingsPage extends StatelessWidget {
                       subtitle: autoUpdateSubtitle,
                       onTap: () => showAutoUpdateDialog(context, controller),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Divider(height: 1, color: AppColors.border(dark)),
+                    ),
+                    _NavRow(
+                      icon: Icons.monitor_heart_rounded,
+                      title: l.settingsDiagnostics,
+                      subtitle: l.settingsDiagnosticsSubtitle,
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) =>
+                            _DiagnosticsDialog(controller: controller, l: l),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -476,26 +490,17 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              _SectionTitle(l.settingsResilience),
-              _ResilienceCard(
-                controller: controller,
-                l: l,
-                dark: dark,
-                android: android,
-              ),
-              const SizedBox(height: 20),
-              _SectionTitle(l.settingsEngine),
+              _SectionTitle(l.settingsAdvanced),
               SectionCard(
                 padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _NavRow(
-                      icon: Icons.enhanced_encryption_rounded,
-                      title: l.settingsTlsAdvanced,
-                      subtitle: _tlsAdvancedSummary(l, settings),
-                      onTap: () => showTlsAdvancedDialog(context, controller),
-                    ),
-                  ],
+                child: _NavRow(
+                  icon: Icons.tune_rounded,
+                  title: l.settingsAdvanced,
+                  subtitle: l.settingsAdvancedSubtitle,
+                  onTap: () => showAdvancedSettingsDialog(
+                    context,
+                    controller,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -1534,6 +1539,9 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
     final l = L.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final warning = AppColors.warning(dark);
+    final alwaysOn = widget.controller.androidAlwaysOnVpn;
+    final note = alwaysOn ? l.androidAlwaysOnNoteOn : l.androidAlwaysOnNoteOff;
+    final noteColor = alwaysOn ? warning : AppColors.accent(dark);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
@@ -1593,10 +1601,10 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
           Container(
             padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
             decoration: BoxDecoration(
-              color: warning.withValues(alpha: dark ? 0.10 : 0.08),
+              color: noteColor.withValues(alpha: dark ? 0.10 : 0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: warning.withValues(alpha: dark ? 0.28 : 0.24),
+                color: noteColor.withValues(alpha: dark ? 0.28 : 0.24),
               ),
             ),
             child: Row(
@@ -1607,13 +1615,13 @@ class _AndroidAlwaysOnCardState extends State<_AndroidAlwaysOnCard> {
                   child: Icon(
                     Icons.info_outline_rounded,
                     size: 13,
-                    color: warning,
+                    color: noteColor,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    l.androidAlwaysOnNote,
+                    note,
                     style: TextStyle(
                       fontFamily: AppText.bodyFamily,
                       fontFamilyFallback: AppText.fallback,
@@ -1952,31 +1960,36 @@ String _tlsAdvancedSummary(L l, AppSettings s) {
   return parts.isEmpty ? l.settingsTlsAdvancedSubtitle : parts.join(' · ');
 }
 
-class _ResilienceCard extends StatelessWidget {
-  const _ResilienceCard({
-    required this.controller,
-    required this.l,
-    required this.dark,
-    required this.android,
-  });
+Future<void> showAdvancedSettingsDialog(
+  BuildContext context,
+  AppController controller,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _AdvancedSettingsDialog(controller: controller),
+  );
+}
+
+class _AdvancedSettingsDialog extends StatelessWidget {
+  const _AdvancedSettingsDialog({required this.controller});
 
   final AppController controller;
-  final L l;
-  final bool dark;
-  final bool android;
 
   @override
   Widget build(BuildContext context) {
-    final settings = controller.settings;
-    final divider = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Divider(height: 1, color: AppColors.border(dark)),
-    );
-    return SectionCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          if (android) ...[
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final l = L.of(context);
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        final settings = controller.settings;
+        final divider = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Divider(height: 1, color: AppColors.border(dark)),
+        );
+        final rows = <Widget>[];
+        if (controller.isAndroid) {
+          rows.add(
             _ResilienceSwitchRow(
               icon: Icons.signal_cellular_alt_rounded,
               title: l.settingsMobileProfile,
@@ -1987,8 +2000,10 @@ class _ResilienceCard extends StatelessWidget {
                 () => controller.setMobileProfile(value),
               ),
             ),
-          ],
-          divider,
+          );
+          rows.add(divider);
+        }
+        rows.add(
           _ResilienceSwitchRow(
             icon: Icons.segment_rounded,
             title: l.settingsTlsFragment,
@@ -1997,25 +2012,42 @@ class _ResilienceCard extends StatelessWidget {
             onChanged: (value) =>
                 runUiAction(context, () => controller.setTlsFragment(value)),
           ),
-          divider,
+        );
+        rows.add(divider);
+        rows.add(
           _NavRow(
             icon: Icons.link_rounded,
             title: l.settingsRussianTestUrl,
             subtitle: settings.normalizedTestUrl,
             onTap: () => _editTestUrl(context, controller, l),
           ),
-          divider,
+        );
+        rows.add(divider);
+        rows.add(
           _NavRow(
-            icon: Icons.monitor_heart_rounded,
-            title: l.settingsDiagnostics,
-            subtitle: l.settingsDiagnosticsSubtitle,
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => _DiagnosticsDialog(controller: controller, l: l),
+            icon: Icons.enhanced_encryption_rounded,
+            title: l.settingsTlsAdvanced,
+            subtitle: _tlsAdvancedSummary(l, settings),
+            onTap: () => showTlsAdvancedDialog(context, controller),
+          ),
+        );
+        return AlertDialog(
+          title: Text(l.settingsAdvanced),
+          contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          content: SizedBox(
+            width: 430,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: rows),
             ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.close),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -19,6 +19,13 @@ const _lanCidrs = <String>[
   'fe80::/10',
 ];
 
+const _ruDomainSuffixes = <String>[
+  '.ru',
+  '.рф',
+  '.su',
+  '.xn--p1ai',
+];
+
 /// URL-test cadence: 60 s on Android with the mobile profile enabled,
 /// otherwise 300 s. Real-transfer SpeedTest probes are throttled separately.
 int urlTestIntervalSeconds(AppSettings app, {required bool android}) =>
@@ -114,6 +121,8 @@ String buildHiddifySettingsJson(AppSettings app) {
       app.perAppPaths,
       ruDirect: !allProxy,
     );
+  } else if (!allProxy) {
+    settings['route-rule'] = _buildRussianRouteRules();
   }
 
   return jsonEncode(settings);
@@ -147,7 +156,7 @@ Map<String, dynamic> _buildPerAppRoutes(
           '$_ruRuleSetBase/geosite-ru.srs',
           '$_ruRuleSetBase/geoip-ru.srs',
         ],
-        domainSuffixes: ['.ru'],
+        domainSuffixes: _ruDomainSuffixes,
       ),
     );
   }
@@ -192,6 +201,34 @@ Map<String, dynamic> _buildPerAppRoutes(
     ),
   ]);
 
+  final json = rr.RouteRule(rules: rules).toProto3Json();
+  return Map<String, dynamic>.from(json as Map);
+}
+
+/// Explicit RU direct rules for the normal (non-per-app) mode. Hiddify's
+/// built-in region rule only adds `.ru`; add the Cyrillic and `.su` TLDs too
+/// while keeping the same geo rule-sets and LAN bypass.
+Map<String, dynamic> _buildRussianRouteRules() {
+  final rules = <rr.Rule>[
+    rr.Rule(
+      listOrder: 1,
+      enabled: true,
+      name: 'ru-direct',
+      outbound: rr.Outbound.direct,
+      ruleSets: [
+        '$_ruRuleSetBase/geosite-ru.srs',
+        '$_ruRuleSetBase/geoip-ru.srs',
+      ],
+      domainSuffixes: _ruDomainSuffixes,
+    ),
+    rr.Rule(
+      listOrder: 2,
+      enabled: true,
+      name: 'lan-direct',
+      outbound: rr.Outbound.direct,
+      ipCidrs: _lanCidrs,
+    ),
+  ];
   final json = rr.RouteRule(rules: rules).toProto3Json();
   return Map<String, dynamic>.from(json as Map);
 }

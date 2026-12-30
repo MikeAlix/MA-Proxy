@@ -43,7 +43,7 @@ class AppSettings {
     this.autoUpdateMinutes = 60,
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
-    this.tlsFragment = false,
+    this.tlsFragment = true,
     this.tlsFragmentSize = '10-100',
     this.tlsFragmentSleep = '50-200',
     this.tlsMixedSniCase = true,
@@ -212,7 +212,7 @@ class AppSettings {
       mobileProfile: json['mobileProfile'] != false,
       russianTestUrl:
           json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,
-      tlsFragment: fragment,
+      tlsFragment: json['tlsFragment'] != false,
       tlsFragmentSize: normalizeRange(
         json['tlsFragmentSize']?.toString(),
         '10-100',

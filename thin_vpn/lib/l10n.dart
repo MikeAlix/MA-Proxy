@@ -34,17 +34,9 @@ class L {
       : _t('Простой клиент для Windows', 'A simple VPN client for Windows');
   String get appSubtitle => tagline;
   String get brandMotto => 'MAX ANONIM PROXY';
-  String get brandHeaderLine => Platform.isAndroid
-      ? _t(
-          'Max Anonim Proxy — простой клиент для Android',
-          'Max Anonim Proxy — a simple VPN client for Android',
-        )
-      : _t(
-          'Max Anonim Proxy — простой клиент для Windows',
-          'Max Anonim Proxy — a simple VPN client for Windows',
-        );
+  String get brandHeaderLine => tagline;
   String get navHome => _t('Главная', 'Home');
-  String get navServers => _t('Серверы', 'Servers');
+  String get navServers => _t('Подписки', 'Subscriptions');
   String get navSettings => _t('Настройки', 'Settings');
   String get cancel => _t('Отмена', 'Cancel');
   String get apply => _t('Применить', 'Apply');
@@ -232,6 +224,12 @@ class L {
   String get addApp => _t('Добавить приложение', 'Add application');
   String get removeAppTooltip => _t('Убрать', 'Remove');
   String get settingsResilience => _t('Устойчивость', 'Resilience');
+  String get settingsAdvanced =>
+      _t('Дополнительные настройки', 'Advanced settings');
+  String get settingsAdvancedSubtitle => _t(
+    'Мобильный профиль, TLS-фрагментация, адрес проверки и TLS-параметры',
+    'Mobile profile, TLS fragmentation, test address and TLS parameters',
+  );
   String get settingsMobileProfile => _t('Мобильный профиль', 'Mobile profile');
   String get settingsMobileProfileSubtitle => _t(
     'На мобильной сети: TCP/TLS в приоритете, проверка каждые 60 с',
@@ -246,8 +244,8 @@ class L {
   String get settingsTlsFragment =>
       _t('TLS-фрагментация (DPI)', 'TLS fragmentation (DPI)');
   String get settingsTlsFragmentSubtitle => _t(
-    'Экспериментально: дробление TLS и mixed-case SNI',
-    'Experimental: split TLS and mixed-case SNI',
+    'Дробление TLS и mixed-case SNI; включено по умолчанию',
+    'Split TLS and mixed-case SNI; enabled by default',
   );
   String get settingsEngine =>
       _t('Ядро и совместимость', 'Engine & compatibility');
@@ -317,8 +315,8 @@ class L {
   );
   String get settingsAbout => _t('О программе', 'About');
   String get aboutVersion => _t(
-    'Версия 1.8.2 · движок Hiddify-core 6.2.1',
-    'Version 1.8.2 · Hiddify-core 6.2.1 engine',
+    'Версия 1.8.3 · движок Hiddify-core 6.2.1',
+    'Version 1.8.3 · Hiddify-core 6.2.1 engine',
   );
   String get aboutSubtitle =>
       _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
@@ -606,14 +604,15 @@ class L {
   // -------------------------------------------------------------------------
   // Android: background operation, battery exemption, app picker wording
 
-  String get batteryTitle => _t('Фоновая работа VPN', 'Background VPN');
+  String get batteryTitle =>
+      _t('Фоновая работа приложения', 'Background app');
   String get batterySubtitleOn => _t(
-    'Оптимизация батареи отключена — VPN работает в фоне',
-    'Battery optimization is off — the VPN keeps running in the background',
+    'Оптимизация батареи отключена — приложение работает в фоне',
+    'Battery optimization is off — the app keeps running in the background',
   );
   String get batterySubtitleOff => _t(
-    'Android может останавливать VPN в фоне. Отключите оптимизацию батареи.',
-    'Android may stop the VPN in the background. Disable battery optimization.',
+    'Android может останавливать приложение в фоне. Отключите оптимизацию батареи.',
+    'Android may stop the app in the background. Disable battery optimization.',
   );
   String get batteryEnable => _t('Разрешить', 'Allow');
   String get batteryOpenSettings => _t('Настройки', 'Settings');
@@ -631,8 +630,10 @@ class L {
   // Android background reliability (universal: Xiaomi, Samsung, realme/OPPO,
   // OnePlus, other Android) and Always-on VPN
 
-  String get androidBgBannerTitle =>
-      _t('VPN может отключаться в фоне', 'VPN may stop in the background');
+  String get androidBgBannerTitle => _t(
+    'Приложение может отключаться в фоне',
+    'The app may stop in the background',
+  );
   String get androidBgBannerBody => _t(
     'Разрешите фон, уведомления и автозапуск',
     'Allow background, notifications and auto-start',
@@ -643,19 +644,19 @@ class L {
   String get androidBgNotReady =>
       _t('Фоновая работа не настроена', 'Background operation is not set up');
   String get androidBgSetupIntro => _t(
-    'Android может останавливать VPN в фоне. Разрешите фоновую активность, автозапуск и уведомления и отключите оптимизацию батареи.',
-    'Android may stop the VPN in the background. Allow background activity, auto-start and notifications, and turn off battery optimization.',
+    'Android может останавливать приложение в фоне. Разрешите фоновую активность, автозапуск и уведомления и отключите оптимизацию батареи.',
+    'Android may stop the app in the background. Allow background activity, auto-start and notifications, and turn off battery optimization.',
   );
   String get androidBatteryOptimization =>
       _t('Оптимизация батареи', 'Battery optimization');
   String get androidBatteryOptimizationHint => _t(
-    'Без ограничений — VPN не будет останавливаться',
-    'Unrestricted — the VPN will not be stopped',
+    'Без ограничений — приложение не будет останавливаться',
+    'Unrestricted — the app will not be stopped',
   );
   String get androidNotifications => _t('Уведомления', 'Notifications');
   String get androidNotificationsHint => _t(
-    'Нужны для работы VPN в фоне',
-    'Required for the VPN to keep running in the background',
+    'Нужны для работы приложения в фоне',
+    'Required for the app to keep running in the background',
   );
   String get androidAppSettings => _t('Настройки приложения', 'App settings');
   String get androidAppSettingsHint => _t(
@@ -713,9 +714,13 @@ class L {
     'Система сама запускает MA Proxy при загрузке и смене сети. В настройках VPN выберите MA Proxy → Always-on VPN / «Постоянная VPN». Kill-switch («Блокировать соединения без VPN») не поддерживается.',
     'The system starts MA Proxy on boot and when the network changes. In VPN settings choose MA Proxy → Always-on VPN. Kill-switch (“Block connections without VPN”) is not supported.',
   );
-  String get androidAlwaysOnNote => _t(
-    'При включённом Always-on VPN отключение в приложении может снова подниматься системой — выключайте Always-on в настройках VPN.',
-    'With Always-on VPN on, disconnecting in the app may be undone by the system — turn Always-on off in VPN settings.',
+  String get androidAlwaysOnNoteOn => _t(
+    'Always-on включён. Android сам запускает VPN при загрузке и смене сети. Если нажать «Отключить» в MA Proxy, система может снова поднять VPN — это штатное поведение. Для полного отключения выключите Always-on в системных настройках VPN или используйте системное переключение.',
+    'Always-on is on. Android starts the VPN at boot and when the network changes. Tapping Disconnect in MA Proxy may be undone by the system — that is expected. To disconnect fully, turn Always-on off in system VPN settings or use the system switch.',
+  );
+  String get androidAlwaysOnNoteOff => _t(
+    'Always-on VPN — полезная функция Android 7.0+: система сама запускает VPN после загрузки и смены сети. Включить можно в настройках VPN → MA Proxy → Always-on VPN. На некоторых прошивках пункт называется иначе, скрыт или отсутствует.',
+    'Always-on VPN is a useful Android 7.0+ feature: the system starts the VPN after boot and network changes. Enable it in VPN settings → MA Proxy → Always-on VPN. Some ROMs rename, hide or omit it.',
   );
   String get androidVpnSettings => _t('Настройки VPN', 'VPN settings');
 

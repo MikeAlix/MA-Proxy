@@ -106,7 +106,7 @@ class _HomeHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            ThemeToggleButton(controller: controller),
+            ThemeToggleButton(controller: controller, size: 48, showLabel: true),
           ],
         ),
         const SizedBox(height: 7),
@@ -153,37 +153,30 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final profiles = controller.store.profiles.length;
-    // Two quiet 30 px chips with their natural width, anchored left.  The
-    // FittedBox is only a safety net for extremely narrow windows / enlarged
-    // system text: the pair never stretches or wraps onto two lines.
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _QuickChip(
-              icon: Icons.add_rounded,
-              label: l.addSubscription,
-              tooltip: l.addSubscription,
-              semanticLabel: l.addSubscription,
-              tinted: true,
-              onTap: () => showImportSheet(context, controller),
-            ),
-            const SizedBox(width: 8),
-            _QuickChip(
-              icon: Icons.layers_rounded,
-              label: l.manageSubscriptions,
-              badge: profiles > 0 ? '$profiles' : null,
-              tooltip: l.manageSubscriptions,
-              semanticLabel: l.manageSubscriptions,
-              onTap: () => showProfilesSheet(context, controller),
-            ),
-          ],
+    return Row(
+      children: [
+        Expanded(
+          child: _QuickChip(
+            icon: Icons.add_rounded,
+            label: l.addSubscription,
+            tooltip: l.addSubscription,
+            semanticLabel: l.addSubscription,
+            tinted: true,
+            onTap: () => showImportSheet(context, controller),
+          ),
         ),
-      ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _QuickChip(
+            icon: Icons.layers_rounded,
+            label: l.manageSubscriptions,
+            badge: profiles > 0 ? '$profiles' : null,
+            tooltip: l.manageSubscriptions,
+            semanticLabel: l.manageSubscriptions,
+            onTap: () => showProfilesSheet(context, controller),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -211,9 +204,9 @@ class _QuickChip extends StatelessWidget {
   final String? badge;
   final bool tinted;
 
-  // Inner height: the 1 px Ink border adds 1 px on each side, so the rendered
-  // pill is exactly 30 px tall for both chips.
-  static const double chipHeight = 28;
+  // Full-width quick actions: both buttons share the row width and are tall
+  // enough to tap comfortably on Android.
+  static const double chipHeight = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -246,25 +239,29 @@ class _QuickChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(15),
           border: Border.all(color: border),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: SizedBox(
+          width: double.infinity,
           height: chipHeight,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 14, color: iconColor),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: AppText.bodyFamily,
-                  fontFamilyFallback: AppText.fallback,
-                  fontSize: 11.5,
-                  fontWeight: tinted ? FontWeight.w700 : FontWeight.w600,
-                  letterSpacing: 0.05,
-                  height: 1.0,
-                  color: foreground,
+              Icon(icon, size: 17, color: iconColor),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppText.bodyFamily,
+                    fontFamilyFallback: AppText.fallback,
+                    fontSize: 12.5,
+                    fontWeight: tinted ? FontWeight.w700 : FontWeight.w600,
+                    letterSpacing: 0.05,
+                    height: 1.0,
+                    color: foreground,
+                  ),
                 ),
               ),
               if (badge != null) ...[

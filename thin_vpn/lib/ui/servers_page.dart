@@ -20,7 +20,6 @@ class ServersPage extends StatefulWidget {
 
 class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClientMixin {
   final TextEditingController _search = TextEditingController();
-  String? _protocol;
 
   @override
   bool get wantKeepAlive => true;
@@ -44,7 +43,6 @@ class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClient
 
   void _resetFilters() {
     _search.clear();
-    setState(() => _protocol = null);
   }
 
   @override
@@ -57,20 +55,22 @@ class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClient
         final l = L.of(context);
         final dark = Theme.of(context).brightness == Brightness.dark;
         final nodes = controller.nodes;
-        final protocols = controller.protocols;
-        final activeProtocol = _protocol != null && protocols.contains(_protocol) ? _protocol : null;
-        final counts = <String, int>{};
-        for (final node in nodes) {
-          counts[node.protocol] = (counts[node.protocol] ?? 0) + 1;
-        }
         final query = _search.text.trim().toLowerCase();
         final visible = nodes.where((node) {
-          if (activeProtocol != null && node.protocol != activeProtocol) return false;
           if (query.isEmpty) return true;
           return node.name.toLowerCase().contains(query) ||
               node.sourceName.toLowerCase().contains(query) ||
               node.protocol.toLowerCase().contains(query);
         }).toList();
+        final groups = <_NodeGroup>[];
+        for (final profile in controller.activeProfiles) {
+          final groupNodes = visible
+              .where((node) => node.profileId == profile.id)
+              .toList();
+          if (groupNodes.isNotEmpty) {
+            groups.add(_NodeGroup(profile, groupNodes));
+          }
+        }
 
         return CenteredPage(
           child: CustomScrollView(
@@ -80,23 +80,41 @@ class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClient
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 sliver: SliverToBoxAdapter(
                   child: PageHeader(
-                    icon: Icons.dns_rounded,
-                    title: l.servers,
+                    icon: Icons.layers_rounded,
+                    title: l.subscriptions,
                     subtitle: nodes.isEmpty
                         ? l.noServersAvailable
                         : l.serversSubtitle(nodes.length, controller.activeProfiles.length),
-                    actions: [
-                      IconActionButton(
-                        icon: Icons.layers_rounded,
-                        tooltip: l.subscriptionsTooltip,
-                        onPressed: () => showProfilesSheet(context, controller),
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SoftButton(
+                          label: l.manageSubscriptions,
+                          icon: Icons.layers_rounded,
+                          badge: controller.store.profiles.isNotEmpty
+                              ? '${controller.store.profiles.length}'
+                              : null,
+                          expand: true,
+                          height: 44,
+                          onPressed: () =>
+                              showProfilesSheet(context, controller),
+                        ),
                       ),
                       const SizedBox(width: 8),
-                      IconActionButton(
-                        icon: Icons.add_rounded,
-                        tooltip: l.addSubscriptionTooltip,
-                        filled: true,
-                        onPressed: () => showImportSheet(context, controller),
+                      Expanded(
+                        child: SoftButton(
+                          label: l.addSubscription,
+                          icon: Icons.add_rounded,
+                          expand: true,
+                          height: 44,
+                          onPressed: () => showImportSheet(context, controller),
+                        ),
                       ),
                     ],
                   ),
@@ -111,30 +129,6 @@ class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClient
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   sliver: SliverToBoxAdapter(child: _AutoCard(controller: controller)),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _ProtocolChip(
-                          label: l.allProtocols,
-                          count: nodes.length,
-                          selected: activeProtocol == null,
-                          onTap: () => setState(() => _protocol = null),
-                        ),
-                        for (final protocol in protocols)
-                          _ProtocolChip(
-                            label: protocol,
-                            count: counts[protocol] ?? 0,
-                            selected: activeProtocol == protocol,
-                            onTap: () => setState(() => _protocol = protocol),
-                          ),
-                      ],
-                    ),
-                  ),
                 ),
                 if (nodes.length > 10)
                   SliverPadding(
@@ -253,25 +247,30 @@ class _ServersPageState extends State<ServersPage> with AutomaticKeepAliveClient
                 else
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                    sliver: SliverList.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) {
-                        final node = visible[index];
-                        final selected = !controller.autoMode &&
-                            controller.manualNodeTag == node.internalTag;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _NodeRow(
-                            node: node,
-                            selected: selected,
-                            delay: controller.delayFor(node.internalTag),
-                            onTap: () => runUiAction(
-                              context,
-                              () => controller.selectNode(node),
-                            ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        for (final group in groups) ...[
+                          _SubscriptionGroupHeader(
+                            profile: group.profile,
+                            nodeCount: group.nodes.length,
                           ),
-                        );
-                      },
+                          for (final node in group.nodes)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _NodeRow(
+                                node: node,
+                                selected: !controller.autoMode &&
+                                    controller.manualNodeTag ==
+                                        node.internalTag,
+                                delay: controller.delayFor(node.internalTag),
+                                onTap: () => runUiAction(
+                                  context,
+                                  () => controller.selectNode(node),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ]),
                     ),
                   ),
               ],
@@ -500,78 +499,61 @@ class _AutoCard extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Protocol chips
+// Subscription groups
 
-class _ProtocolChip extends StatelessWidget {
-  const _ProtocolChip({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
+class _NodeGroup {
+  const _NodeGroup(this.profile, this.nodes);
+
+  final VpnProfile profile;
+  final List<VpnNode> nodes;
+}
+
+class _SubscriptionGroupHeader extends StatelessWidget {
+  const _SubscriptionGroupHeader({
+    required this.profile,
+    required this.nodeCount,
   });
 
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
+  final VpnProfile profile;
+  final int nodeCount;
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = selected
-        ? (dark ? Colors.white : const Color(0xFF1F52D6))
-        : AppColors.muted(dark);
-    return Pressable(
-      onTap: onTap,
-      borderRadius: 11,
-      hoverScale: 1.0,
-      pressScale: 0.96,
-      hoverColor: AppColors.brandBlue.withValues(alpha: dark ? 0.10 : 0.05),
-      splashColor: AppColors.brandBlue.withValues(alpha: 0.14),
-      decoration: selected
-          ? BoxDecoration(
-              gradient: AppColors.tintGradient(dark, strength: 1.25),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppColors.brandBlue.withValues(alpha: dark ? 0.58 : 0.42)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandBlue.withValues(alpha: dark ? 0.24 : 0.13),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            )
-          : BoxDecoration(
-              color: dark ? const Color(0xFF111D48) : Colors.white,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppColors.border(dark)),
-            ),
-      padding: const EdgeInsets.fromLTRB(11, 7, 8, 7),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
+          Icon(
+            Icons.layers_rounded,
+            size: 15,
+            color: AppColors.accent(dark),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              profile.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppText.bodyFamily,
+                fontFamilyFallback: AppText.fallback,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text(dark),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(
-            label,
-            maxLines: 1,
+            l.serversCount(nodeCount),
             style: TextStyle(
               fontFamily: AppText.bodyFamily,
               fontFamilyFallback: AppText.fallback,
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              letterSpacing: 0.05,
-              color: foreground,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-            decoration: BoxDecoration(
-              color: (selected ? foreground : AppColors.muted(dark)).withValues(alpha: dark ? 0.18 : 0.12),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '$count',
-              style: AppText.digits(size: 9.5, weight: FontWeight.w700, color: foreground, height: 1.2),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.faint(dark),
             ),
           ),
         ],

@@ -48,7 +48,7 @@ class _AppShellState extends State<AppShell> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final items = <_NavItem>[
       _NavItem(label: l.navHome, icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
-      _NavItem(label: l.navServers, icon: Icons.dns_outlined, activeIcon: Icons.dns_rounded),
+      _NavItem(label: l.navServers, icon: Icons.layers_outlined, activeIcon: Icons.layers_rounded),
       _NavItem(label: l.navSettings, icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
     ];
     final pages = <Widget>[
