@@ -378,6 +378,7 @@ class MaProxyPlugin :
             "getGrpcPort" -> result.success(getGrpcPort())
             "isAlwaysOnVpnEnabled" -> result.success(isAlwaysOnVpnEnabled())
             "openVpnSettings" -> result.success(openVpnSettings())
+            "openUrl" -> result.success(openExternalUrl(call.arguments as? String))
             "getFilesDir" -> result.success(ctx?.filesDir?.absolutePath ?: "")
             "claimForegroundSession" -> {
                 claimBackgroundSession()
@@ -941,6 +942,17 @@ class MaProxyPlugin :
             if (launchSystem(intent)) return true
         }
         return false
+    }
+
+    private fun openExternalUrl(url: String?): Boolean {
+        val c = ctx ?: return false
+        if (url.isNullOrBlank()) return false
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(intent)
+            true
+        }.getOrDefault(false)
     }
 
     // ------------------------------------------------------------------ misc

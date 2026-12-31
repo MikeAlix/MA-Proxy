@@ -2,6 +2,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 
+import 'app_version.dart';
+
 enum AppLanguage { ru, en }
 
 AppLanguage languageFromCode(String? code) =>
@@ -315,14 +317,38 @@ class L {
   );
   String get settingsAbout => _t('О программе', 'About');
   String get aboutVersion => _t(
-    'Версия 1.8.4 · движок Hiddify-core 6.2.1',
-    'Version 1.8.4 · Hiddify-core 6.2.1 engine',
+    'Версия $kAppVersion${kIsPrivateBuild ? ' Private' : ''} · движок Hiddify-core 6.2.1',
+    'Version $kAppVersion${kIsPrivateBuild ? ' Private' : ''} · Hiddify-core 6.2.1 engine',
   );
   String get aboutSubtitle =>
       _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');
   String get openDataFolderSubtitle =>
       _t('Профили, настройки и логи ядра', 'Profiles, settings and core logs');
+  String get settingsUpdateCheck =>
+      _t('Проверить обновления', 'Check for updates');
+  String get settingsUpdateChecking =>
+      _t('Проверка обновлений…', 'Checking for updates…');
+  String get settingsUpdateCheckSubtitle => _t(
+    'Через GitHub · автоматически раз в неделю',
+    'Via GitHub · automatically once a week',
+  );
+  String get settingsUpdateAvailableTitle =>
+      _t('Доступно обновление', 'Update available');
+  String settingsUpdateAvailable(String version) => _t(
+    'Доступна версия $version',
+    'Version $version is available',
+  );
+  String settingsPrivateUpdateNotice(String version) => _t(
+    'Вышла публичная версия $version. Private-сборку обновите самостоятельно.',
+    'Public version $version is out. Update the private build manually.',
+  );
+  String get settingsUpdateUpToDate =>
+      _t('Установлена последняя версия', 'You have the latest version');
+  String get settingsUpdateError =>
+      _t('Не удалось проверить обновления', 'Could not check for updates');
+  String get settingsUpdateOpenRelease =>
+      _t('Открыть релиз', 'Open release');
   // -------------------------------------------------------------------------
   // Subscriptions sheet
 
@@ -435,6 +461,10 @@ class L {
   String get errorSubscriptionHttp => _t(
     'Сервер подписки ответил ошибкой',
     'The subscription server returned an error',
+  );
+  String get errorUpdateCheckFailed => _t(
+    'Не удалось проверить обновления',
+    'Could not check for updates',
   );
   String get errorEngineMissing => _t(
     'Не найден движок MAProxyCore.exe',

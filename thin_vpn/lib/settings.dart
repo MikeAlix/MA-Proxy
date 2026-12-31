@@ -41,6 +41,7 @@ class AppSettings {
     this.domainMode = 'ruDirect',
     this.language = 'ru',
     this.autoUpdateMinutes = 60,
+    this.lastUpdateCheckAt,
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
     this.tlsFragment = true,
@@ -71,6 +72,9 @@ class AppSettings {
   /// How often URL subscriptions are refreshed in the background.
   /// 0 disables automatic checks.  Allowed: 0, 30, 60, 180, 360, 720, 1440.
   int autoUpdateMinutes;
+
+  /// Epoch milliseconds of the last successful app update check (weekly).
+  int? lastUpdateCheckAt;
 
   /// Android profile: 60 s URL tests, prefer TCP/TLS and trust UDP-only
   /// protocols only after a successful speed probe.
@@ -168,6 +172,7 @@ class AppSettings {
     'domainMode': domainMode,
     'language': language,
     'autoUpdateMinutes': autoUpdateMinutes,
+    'lastUpdateCheckAt': lastUpdateCheckAt,
     'mobileProfile': mobileProfile,
     'russianTestUrl': normalizedTestUrl,
     'tlsFragment': tlsFragment,
@@ -209,6 +214,9 @@ class AppSettings {
       autoUpdateMinutes: AppSettings.autoUpdateChoices.contains(updateMinutes)
           ? updateMinutes
           : 60,
+      lastUpdateCheckAt: int.tryParse(
+        json['lastUpdateCheckAt']?.toString() ?? '',
+      ),
       mobileProfile: json['mobileProfile'] != false,
       russianTestUrl:
           json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import 'android/android_bridge.dart';
 import 'app_paths.dart';
+import 'app_version.dart';
 import 'auto_select_policy.dart';
 import 'core/core_contract.dart';
 import 'core/core_factory.dart';
@@ -16,6 +17,7 @@ import 'l10n.dart';
 import 'models.dart';
 import 'profile_store.dart';
 import 'startup_policy.dart';
+import 'update_checker.dart';
 import 'windows_autostart.dart';
 import 'windows_elevation.dart';
 
@@ -142,6 +144,9 @@ class AppController extends ChangeNotifier {
   bool _autoUpdateRunning = false;
   DateTime? _lastAutoUpdateCheckAt;
   String? _autoUpdateError;
+  bool updateCheckRunning = false;
+  UpdateInfo? availableUpdate;
+  String? updateCheckError;
   Timer? _autoUpdateRetryTimer;
   int _autoUpdateFailures = 0;
   DateTime? _nextAutoUpdateRetryAt;
@@ -166,6 +171,7 @@ class AppController extends ChangeNotifier {
   Timer? _pingStateTimer;
   Timer? _autoUpdateTimer;
   Timer? _autoUpdateStartupTimer;
+  Timer? _updateCheckStartupTimer;
   Timer? _idleShutdownTimer;
   Timer? _autoUpdateImmediateTimer;
   Timer? _autoBestTimer;
@@ -257,10 +263,60 @@ class AppController extends ChangeNotifier {
         unawaited(_autoUpdateTick(checkStale: true));
       }
     });
+    if (!headlessSession) {
+      _updateCheckStartupTimer = Timer(const Duration(seconds: 10), () {
+        unawaited(_maybeAutoCheckForUpdates());
+      });
+    }
     if (Platform.isAndroid) {
       await refreshAndroidPermissions();
     }
     notifyListeners();
+  }
+
+  /// Weekly background check of the public GitHub release. Private builds use
+  /// the same check only as a notification to update the private build by hand.
+  Future<void> _maybeAutoCheckForUpdates() async {
+    if (headlessSession) return;
+    final last = settings.lastUpdateCheckAt;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (last != null && now - last < kUpdateCheckInterval.inMilliseconds) {
+      return;
+    }
+    if (isBusy) {
+      _updateCheckStartupTimer?.cancel();
+      _updateCheckStartupTimer = Timer(const Duration(seconds: 60), () {
+        unawaited(_maybeAutoCheckForUpdates());
+      });
+      return;
+    }
+    await checkForUpdates(manual: false);
+  }
+
+  Future<void> checkForUpdates({bool manual = false}) async {
+    if (updateCheckRunning) return;
+    updateCheckRunning = true;
+    if (manual) updateCheckError = null;
+    notifyListeners();
+    try {
+      await _ensureEngine();
+      final fetched = await engine.fetchSubscription(kLatestReleaseApiUrl);
+      final info = parseLatestRelease(fetched.content);
+      if (info == null) {
+        throw CoreException(_l.errorUpdateCheckFailed);
+      }
+      availableUpdate = isNewerVersion(info.version, kAppVersion) ? info : null;
+      updateCheckError = null;
+      settings.lastUpdateCheckAt = DateTime.now().millisecondsSinceEpoch;
+      await _saveSettings();
+    } catch (error) {
+      updateCheckError =
+          error is CoreException ? error.toString() : _l.errorUpdateCheckFailed;
+    } finally {
+      updateCheckRunning = false;
+      _scheduleIdleCoreShutdown();
+      notifyListeners();
+    }
   }
 
   void _onAndroidBridgeEvent(Map<String, dynamic> event) {
@@ -2017,6 +2073,8 @@ class AppController extends ChangeNotifier {
     _autoUpdateTimer = null;
     _autoUpdateStartupTimer?.cancel();
     _autoUpdateStartupTimer = null;
+    _updateCheckStartupTimer?.cancel();
+    _updateCheckStartupTimer = null;
     _autoUpdateImmediateTimer?.cancel();
     _autoUpdateImmediateTimer = null;
     _autoUpdateRetryTimer?.cancel();

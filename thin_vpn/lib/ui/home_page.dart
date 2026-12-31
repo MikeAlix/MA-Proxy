@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
+import '../app_version.dart';
 import '../l10n.dart';
+import '../update_checker.dart';
 import 'common.dart';
 import 'dialogs.dart';
 import 'theme.dart';
@@ -50,6 +52,10 @@ class HomePage extends StatelessWidget {
                   message: controller.lastError!,
                   onDismiss: controller.clearLastError,
                 ),
+              ],
+              if (controller.availableUpdate != null) ...[
+                const SizedBox(height: 10),
+                _UpdateBanner(controller: controller),
               ],
               if (controller.noAvailableProxies) ...[
                 const SizedBox(height: 10),
@@ -288,6 +294,78 @@ class _QuickChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _UpdateBanner extends StatelessWidget {
+  const _UpdateBanner({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final info = controller.availableUpdate!;
+    final tint = AppColors.accent(dark);
+    final message = kIsPrivateBuild
+        ? l.settingsPrivateUpdateNotice(info.version)
+        : l.settingsUpdateAvailable(info.version);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 9),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: dark ? 0.12 : 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tint.withValues(alpha: dark ? 0.34 : 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.system_update_rounded, size: 18, color: tint),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  l.settingsUpdateAvailableTitle,
+                  style: TextStyle(
+                    fontFamily: AppText.bodyFamily,
+                    fontFamilyFallback: AppText.fallback,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text(dark),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            message,
+            style: TextStyle(
+              fontFamily: AppText.bodyFamily,
+              fontFamilyFallback: AppText.fallback,
+              fontSize: 12,
+              height: 1.35,
+              fontWeight: FontWeight.w500,
+              color: AppColors.muted(dark),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SoftButton(
+              label: l.settingsUpdateOpenRelease,
+              icon: Icons.open_in_new_rounded,
+              height: 32,
+              fontSize: 11.5,
+              iconSize: 14,
+              onPressed: () => openExternalUrl(info.htmlUrl),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../app_controller.dart';
+import '../app_version.dart';
 import '../android/android_apps.dart';
 import '../android/android_bridge.dart';
 import '../settings.dart';
 import '../l10n.dart';
+import '../update_checker.dart';
 import 'common.dart';
 import 'dialogs.dart';
 import 'theme.dart';
@@ -547,6 +549,17 @@ class SettingsPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Divider(height: 1, color: AppColors.border(dark)),
                     ),
+                    _NavRow(
+                      icon: Icons.system_update_rounded,
+                      title: l.settingsUpdateCheck,
+                      subtitle: _updateSubtitle(l, controller),
+                      onTap: () => _checkForUpdates(context, controller),
+                    ),
+                    if (!android)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Divider(height: 1, color: AppColors.border(dark)),
+                      ),
                     if (!android)
                       Pressable(
                         onTap: () => _openDataFolder(
@@ -667,6 +680,72 @@ class SettingsPage extends StatelessWidget {
       return '$base · ${l.autoUpdateCheckedAt(formatClock(checked))}';
     }
     return base;
+  }
+
+  static String _updateSubtitle(L l, AppController controller) {
+    if (controller.updateCheckRunning) return l.settingsUpdateChecking;
+    final info = controller.availableUpdate;
+    if (info != null) {
+      return kIsPrivateBuild
+          ? l.settingsPrivateUpdateNotice(info.version)
+          : l.settingsUpdateAvailable(info.version);
+    }
+    if ((controller.updateCheckError ?? '').trim().isNotEmpty) {
+      return l.settingsUpdateError;
+    }
+    if (controller.settings.lastUpdateCheckAt != null) {
+      return l.settingsUpdateUpToDate;
+    }
+    return l.settingsUpdateCheckSubtitle;
+  }
+
+  Future<void> _checkForUpdates(
+    BuildContext context,
+    AppController controller,
+  ) async {
+    final l = L.of(context);
+    await controller.checkForUpdates(manual: true);
+    if (!context.mounted) return;
+    final info = controller.availableUpdate;
+    if (info != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l.settingsUpdateAvailableTitle),
+          content: Text(
+            kIsPrivateBuild
+                ? l.settingsPrivateUpdateNotice(info.version)
+                : l.settingsUpdateAvailable(info.version),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l.close),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                await openExternalUrl(info.htmlUrl);
+              },
+              child: Text(l.settingsUpdateOpenRelease),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    final error = controller.updateCheckError;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            error == null || error.isEmpty
+                ? l.settingsUpdateUpToDate
+                : error,
+          ),
+        ),
+      );
   }
 
   Future<void> _togglePerApp(BuildContext context, bool value) async {

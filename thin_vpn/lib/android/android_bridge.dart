@@ -224,6 +224,15 @@ class AndroidBridge {
     }
   }
 
+  /// Opens an external http(s) URL in the system browser.
+  static Future<bool> openUrl(String url) async {
+    try {
+      return await _invoke<bool>('openUrl', url) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Absolute app-private files directory (`/data/user/0/com.maproxy.app/files`),
   /// used by the headless always-on session to resolve the `portable_data`
   /// layout without relying on UI plugins.
