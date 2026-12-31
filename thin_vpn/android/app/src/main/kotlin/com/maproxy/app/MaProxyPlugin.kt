@@ -2,6 +2,7 @@ package com.maproxy.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,6 +20,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -385,6 +387,8 @@ class MaProxyPlugin :
             "isAlwaysOnVpnEnabled" -> result.success(isAlwaysOnVpnEnabled())
             "openVpnSettings" -> result.success(openVpnSettings())
             "openUrl" -> result.success(openExternalUrl(call.arguments as? String))
+            "downloadUpdate" ->
+                result.success(downloadUpdate(call.arguments as? Map<*, *>))
             "showBackgroundCheckNotification" ->
                 result.success(showBackgroundCheckNotification(call.arguments as? Map<*, *>))
             "getFilesDir" -> result.success(ctx?.filesDir?.absolutePath ?: "")
@@ -959,6 +963,47 @@ class MaProxyPlugin :
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             c.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    /// Starts a system DownloadManager download for a private APK.  The server
+    /// may serve .apk as text/plain (then a browser opens the binary as code);
+    /// DownloadManager saves it under the requested APK filename and shows its
+    /// own progress/completed notification.
+    private fun downloadUpdate(args: Map<*, *>?): Boolean {
+        val c = ctx ?: return false
+        val url = args?.get("url")?.toString()?.trim().orEmpty()
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return false
+        val fileName = args?.get("fileName")?.toString()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "MA-Proxy-Private-update.apk"
+        val title = args?.get("title")?.toString()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "MA Proxy Private update"
+        return runCatching {
+            val dm = c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val dir = c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            if (dir != null) {
+                val old = File(dir, fileName)
+                if (old.exists()) old.delete()
+            }
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle(title)
+                .setDescription(fileName)
+                .setMimeType("application/vnd.android.package-archive")
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+                .setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalFilesDir(
+                    c,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    fileName,
+                )
+            request.addRequestHeader("User-Agent", "MAProxy/1.0")
+            dm.enqueue(request)
             true
         }.getOrDefault(false)
     }

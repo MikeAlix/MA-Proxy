@@ -249,6 +249,24 @@ class AndroidBridge {
     }
   }
 
+  /// Starts an Android DownloadManager download for a private APK update.
+  static Future<bool> downloadUpdate({
+    required String url,
+    required String fileName,
+    required String title,
+  }) async {
+    try {
+      return await _invoke<bool>('downloadUpdate', {
+            'url': url,
+            'fileName': fileName,
+            'title': title,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Absolute app-private files directory (`/data/user/0/com.maproxy.app/files`),
   /// used by the headless always-on session to resolve the `portable_data`
   /// layout without relying on UI plugins.

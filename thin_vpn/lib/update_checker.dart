@@ -150,3 +150,22 @@ Future<bool> openExternalUrl(String url) async {
   }
   return false;
 }
+
+/// Downloads a private APK through Android DownloadManager, which saves it
+/// with the right filename/type even when the server returns text/plain.
+/// Other platforms (and a DownloadManager failure) fall back to the browser.
+Future<bool> startUpdateDownload(UpdateInfo info) async {
+  if (Platform.isAndroid && info.isPrivateUpdate) {
+    final segments = Uri.tryParse(info.htmlUrl)?.pathSegments ?? const [];
+    final fileName = segments.isEmpty
+        ? 'MA-Proxy-Private-update.apk'
+        : Uri.decodeComponent(segments.last);
+    final ok = await AndroidBridge.downloadUpdate(
+      url: info.htmlUrl,
+      fileName: fileName,
+      title: 'MA Proxy Private ${info.version}',
+    );
+    if (ok) return true;
+  }
+  return openExternalUrl(info.htmlUrl);
+}

@@ -366,7 +366,7 @@ class _UpdateBanner extends StatelessWidget {
               height: 32,
               fontSize: 11.5,
               iconSize: 14,
-              onPressed: () => openExternalUrl(info.htmlUrl),
+              onPressed: () => startUpdateDownload(info),
             ),
           ),
         ],

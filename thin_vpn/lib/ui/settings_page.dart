@@ -779,7 +779,7 @@ class SettingsPage extends StatelessWidget {
             FilledButton(
               onPressed: () async {
                 Navigator.of(dialogContext).pop();
-                await openExternalUrl(info.htmlUrl);
+                await startUpdateDownload(info);
               },
               child: Text(
                 info.isPrivateUpdate
