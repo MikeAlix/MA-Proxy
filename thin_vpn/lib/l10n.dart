@@ -111,6 +111,35 @@ class L {
     'Auto-select is off — turn it on or choose a server manually',
   );
   String get autoSelectSwitchLabel => _t('Автовыбор', 'Auto-select');
+  String get settingsProtocolRotation =>
+      _t('Ротация протоколов', 'Protocol rotation');
+  String get protocolRotationSubtitle => _t(
+    'По очереди переключать доступные протоколы, чтобы снизить нагрузку',
+    'Rotate through available protocols to reduce load',
+  );
+  String protocolRotationValue(int hours) {
+    if (hours <= 0) return _t('Выключена', 'Off');
+    if (hours >= 24) return _t('Каждые 24 часа', 'Every 24 hours');
+    return _t('Каждые 12 часов', 'Every 12 hours');
+  }
+  String get protocolRotationDialogTitle =>
+      _t('Ротация протоколов', 'Protocol rotation');
+  String get protocolRotationOffSubtitle => _t(
+    'Не переключать протоколы принудительно — только по качеству',
+    'Do not rotate protocols — choose by quality only',
+  );
+  String get protocolRotation12hSubtitle => _t(
+    'Раз в 12 часов переключаться на следующий доступный протокол',
+    'Switch to the next available protocol every 12 hours',
+  );
+  String get protocolRotation24hSubtitle => _t(
+    'Раз в 24 часа переключаться на следующий доступный протокол',
+    'Switch to the next available protocol every 24 hours',
+  );
+  String get protocolRotationNote => _t(
+    'SSH остаётся резервом и в ротацию не входит. Ручной выбор не ограничен.',
+    'SSH remains a reserve and is not rotated. Manual selection is not affected.',
+  );
   String get serverNotChosen => _t('Сервер не выбран', 'No server selected');
   String get serversNotAdded => _t('Серверы не добавлены', 'No servers added');
   String get autoChooseOnConnect =>
@@ -338,6 +367,8 @@ class L {
   String get diagnosticsRefresh => _t('Проверить сейчас', 'Check now');
   String get diagnosticsQualityOn =>
       _t('Среднее по скорости и пингу', 'Balanced speed and ping');
+  String get diagnosticsManualMode =>
+      _t('Ручной выбор', 'Manual selection');
   String get diagnosticsMobileActive => _t('активен', 'active');
   String get diagnosticsMobileInactive => _t('выключен', 'off');
   String get diagnosticsSpeedSource => _t(

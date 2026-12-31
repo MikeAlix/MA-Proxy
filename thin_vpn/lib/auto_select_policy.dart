@@ -124,6 +124,7 @@ AutoBestCandidate? fastestAutoCandidate({
   Map<String, int> downloadSpeeds = const {},
   Set<String> udpOnlyTags = const {},
   Set<String> sshTags = const {},
+  Set<String> preferredTags = const {},
   String? currentTag,
   bool mobileProfile = false,
   bool useQuality = false,
@@ -185,6 +186,13 @@ AutoBestCandidate? fastestAutoCandidate({
     }
   }
   if (pool.isEmpty) pool = candidates;
+  // Protocol rotation narrows the ordinary pool to the protocol selected for
+  // this rotation window. If that protocol has no healthy node, fall back to
+  // the normal pool so a dead protocol never blocks the connection.
+  if (preferredTags.isNotEmpty) {
+    final preferred = pool.where((c) => preferredTags.contains(c.tag)).toList();
+    if (preferred.isNotEmpty) pool = preferred;
+  }
 
   if (preferFastestMeasuredSsh) {
     // SSH ping is a poor quality signal; pick the fastest measured SSH node.

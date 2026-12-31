@@ -149,4 +149,40 @@ void main() {
       isTrue,
     );
   });
+
+  test('protocol rotation prefers the selected ordinary protocol', () {
+    final group = CoreAutoGroup(
+      tag: 'lowest',
+      items: [
+        CoreGroupItem(tag: 'mieru', urlTestDelay: 40),
+        CoreGroupItem(tag: 'hys', urlTestDelay: 80),
+      ],
+    );
+    final best = fastestAutoCandidate(
+      group: group,
+      nodeTags: {'mieru', 'hys'},
+      downloadSpeeds: {'mieru': 3000000, 'hys': 1000000},
+      preferredTags: {'hys'},
+      useQuality: true,
+    );
+    expect(best?.tag, 'hys');
+  });
+
+  test('dead preferred protocol falls back to the normal pool', () {
+    final group = CoreAutoGroup(
+      tag: 'lowest',
+      items: [
+        CoreGroupItem(tag: 'mieru', urlTestDelay: 40),
+        CoreGroupItem(tag: 'hys', urlTestDelay: 0),
+      ],
+    );
+    final best = fastestAutoCandidate(
+      group: group,
+      nodeTags: {'mieru', 'hys'},
+      downloadSpeeds: {'mieru': 3000000},
+      preferredTags: {'hys'},
+      useQuality: true,
+    );
+    expect(best?.tag, 'mieru');
+  });
 }

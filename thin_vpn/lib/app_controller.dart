@@ -152,6 +152,8 @@ class AppController extends ChangeNotifier {
   int _autoUpdateFailures = 0;
   DateTime? _nextAutoUpdateRetryAt;
   bool _healthCheckRunning = false;
+  bool _nodeHealthProbeRunning = false;
+  DateTime? _lastNodeHealthProbeAt;
   bool _recovering = false;
   bool _recoveryScheduled = false;
   CoreTrafficInfo? _latestSystemInfo;
@@ -1061,9 +1063,54 @@ class AppController extends ChangeNotifier {
       final ok = await engine.ping(timeout: const Duration(seconds: 6));
       if (!ok && status == VpnStatus.connected) {
         _scheduleRecovery(_l.errorCoreLost);
+      } else if (ok && settings.autoSelect && autoMode) {
+        unawaited(_probeCurrentNodeHealth());
       }
     } finally {
       _healthCheckRunning = false;
+    }
+  }
+
+  /// While auto-select is active, periodically URL-test the currently selected
+  /// node. If it stops answering, test every node and let auto-best move the
+  /// connection to a working one. This catches a dead protocol between the
+  /// core's normal (60–300 s) URL-test rounds.
+  Future<void> _probeCurrentNodeHealth() async {
+    if (_nodeHealthProbeRunning ||
+        !settings.autoSelect ||
+        !autoMode ||
+        status != VpnStatus.connected) {
+      return;
+    }
+    final current = _autoSelectedTag;
+    if (current == null || !_nodeByTag.containsKey(current)) return;
+    final now = DateTime.now();
+    final last = _lastNodeHealthProbeAt;
+    if (last != null &&
+        now.difference(last) < const Duration(seconds: 60)) {
+      return;
+    }
+    _lastNodeHealthProbeAt = now;
+    _nodeHealthProbeRunning = true;
+    try {
+      await engine.requestUrlTest([current]);
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (status != VpnStatus.connected || !settings.autoSelect || !autoMode) {
+        return;
+      }
+      final delay = _delays[current];
+      if (delay != null && delay > 0 && delay < autoBestMaxDelayMs) return;
+      final tags = [for (final node in nodes) node.internalTag];
+      try {
+        await engine.requestUrlTest(tags);
+      } catch (_) {
+        // The auto-best pass below can still use the previous group state.
+      }
+      _scheduleAutoBestSelection(delay: const Duration(seconds: 1));
+    } catch (_) {
+      // Best-effort: the next watchdog tick retries.
+    } finally {
+      _nodeHealthProbeRunning = false;
     }
   }
 
@@ -1226,6 +1273,7 @@ class AppController extends ChangeNotifier {
     _subscriptionRecheckTimer?.cancel();
     _subscriptionRecheckTimer = null;
     _forceBestRecheckUntil = null;
+    _lastNodeHealthProbeAt = null;
   }
 
   /// Coalesce the burst of URL-test group updates into one selection pass.
@@ -1262,6 +1310,7 @@ class AppController extends ChangeNotifier {
         _recovering) {
       return;
     }
+    if (await _maybeRotateProtocol()) return;
     final lowest = _autoGroup;
     final nodeTags = _autoEligibleTags();
     final udpOnlyTags = _udpOnlyNodeTags;
@@ -1277,6 +1326,7 @@ class AppController extends ChangeNotifier {
       downloadSpeeds: _downloadSpeeds,
       udpOnlyTags: udpOnlyTags,
       sshTags: sshTags,
+      preferredTags: _rotationPreferredTags(),
       currentTag: _autoSelectedTag,
       mobileProfile: mobile,
       useQuality: useQuality,
@@ -1317,6 +1367,125 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Set<String> _rotationPreferredTags() {
+    final protocol = settings.protocolRotationLast.trim().toLowerCase();
+    if (settings.protocolRotationHours <= 0 || protocol.isEmpty) {
+      return const {};
+    }
+    return {
+      for (final node in nodes)
+        if (node.type.toLowerCase() == protocol) node.internalTag,
+    };
+  }
+
+  /// Round-robin between healthy ordinary protocols once every configured
+  /// interval. SSH is never a rotation target: it stays governed by the
+  /// reserve policy in fastestAutoCandidate.
+  Future<bool> _maybeRotateProtocol() async {
+    if (!settings.autoSelect ||
+        !autoMode ||
+        status != VpnStatus.connected ||
+        _autoSelectInFlight ||
+        _recovering ||
+        settings.protocolRotationHours <= 0) {
+      return false;
+    }
+    final currentTag = _autoSelectedTag;
+    final currentNode = currentTag == null ? null : _nodeByTag[currentTag];
+    if (currentNode == null) return false;
+    final currentProtocol = currentNode.type.toLowerCase();
+    final now = DateTime.now();
+    final last = settings.lastProtocolRotationAt;
+    if (last == null) {
+      settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
+      settings.protocolRotationLast = currentProtocol;
+      await _saveSettings();
+      return false;
+    }
+    if (now.millisecondsSinceEpoch - last <
+        Duration(hours: settings.protocolRotationHours).inMilliseconds) {
+      return false;
+    }
+    final group = _autoGroup;
+    if (group == null) return false;
+    final nodeTags = _autoEligibleTags();
+    final sshTags = _sshNodeTags;
+    final healthyTags = group.items
+        .where(
+          (item) =>
+              item.urlTestDelay > 0 &&
+              item.urlTestDelay < autoBestMaxDelayMs &&
+              nodeTags.contains(item.tag),
+        )
+        .map((item) => item.tag)
+        .toSet();
+    final protocols = <String>{
+      for (final node in nodes)
+        if (healthyTags.contains(node.internalTag) &&
+            !sshTags.contains(node.internalTag))
+          node.type.toLowerCase(),
+    };
+    if (currentProtocol == 'ssh' ||
+        protocols.isEmpty ||
+        !protocols.contains(currentProtocol)) {
+      // SSH fallback or no healthy ordinary protocol: do not override it.
+      return false;
+    }
+    final sorted = protocols.toList()..sort();
+    if (sorted.length <= 1) {
+      settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
+      settings.protocolRotationLast = currentProtocol;
+      await _saveSettings();
+      return false;
+    }
+    var index = sorted.indexOf(settings.protocolRotationLast.toLowerCase());
+    if (index < 0) index = sorted.indexOf(currentProtocol);
+    String nextProtocol;
+    var attempts = 0;
+    do {
+      index = (index + 1) % sorted.length;
+      nextProtocol = sorted[index];
+      attempts++;
+    } while (nextProtocol == currentProtocol && attempts < sorted.length);
+    if (nextProtocol == currentProtocol) return false;
+    final nextTags = {
+      for (final node in nodes)
+        if (node.type.toLowerCase() == nextProtocol) node.internalTag,
+    };
+    final filtered = CoreAutoGroup(
+      tag: group.tag,
+      selectedTag: group.selectedTag,
+      items: group.items
+          .where((item) => nextTags.contains(item.tag))
+          .toList(),
+    );
+    final best = fastestAutoCandidate(
+      group: filtered,
+      nodeTags: nodeTags,
+      downloadSpeeds: _downloadSpeeds,
+      udpOnlyTags: _udpOnlyNodeTags,
+      sshTags: sshTags,
+      currentTag: currentTag,
+      mobileProfile: mobileProfileActive,
+      useQuality: true,
+    );
+    if (best == null || best.tag == currentTag) return false;
+    _autoSelectInFlight = true;
+    try {
+      await engine.selectNode(best.tag);
+      _autoSelectedTag = best.tag;
+      settings.protocolRotationLast = nextProtocol;
+      settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
+      await _saveSettings();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _autoSelectInFlight = false;
+    }
+  }
+
   Duration get _qualityRoundInterval => mobileProfileActive
       ? const Duration(minutes: 5)
       : const Duration(minutes: 15);
@@ -1327,25 +1496,34 @@ class AppController extends ChangeNotifier {
   /// current one. The round waits for URL results for all selectable nodes
   /// (up to 30 s) so a single early responder cannot become the only measured
   /// node.
-  void _scheduleQualityRound({Duration? delay}) {
+  void _scheduleQualityRound({Duration? delay, bool allowManual = false}) {
     _qualityTimer?.cancel();
     _qualityTimer = null;
-    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
+    if (status != VpnStatus.connected) {
+      return;
+    }
+    if (!allowManual && (!settings.autoSelect || !autoMode)) {
       return;
     }
     _qualityTimer = Timer(delay ?? _qualityRoundInterval, () {
       _qualityTimer = null;
-      unawaited(_startQualityRound());
+      unawaited(_startQualityRound(allowManual: allowManual));
     });
   }
 
-  Future<void> _startQualityRound() async {
-    if (!settings.autoSelect || !autoMode || status != VpnStatus.connected) {
+  Future<void> _startQualityRound({bool allowManual = false}) async {
+    if (status != VpnStatus.connected) {
+      return;
+    }
+    if (!allowManual && (!settings.autoSelect || !autoMode)) {
       return;
     }
     final lowest = _autoGroup;
     if (lowest == null) {
-      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      _scheduleQualityRound(
+        delay: const Duration(seconds: 3),
+        allowManual: allowManual,
+      );
       return;
     }
     final eligible = _autoEligibleTags();
@@ -1373,12 +1551,18 @@ class AppController extends ChangeNotifier {
       _qualityWaitStartedAt ??= now;
       if (now.difference(_qualityWaitStartedAt!) <
           const Duration(seconds: 30)) {
-        _scheduleQualityRound(delay: const Duration(seconds: 2));
+        _scheduleQualityRound(
+          delay: const Duration(seconds: 2),
+          allowManual: allowManual,
+        );
         return;
       }
     }
     if (items.isEmpty) {
-      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      _scheduleQualityRound(
+        delay: const Duration(seconds: 3),
+        allowManual: allowManual,
+      );
       return;
     }
     _qualityWaitStartedAt = null;
@@ -1394,7 +1578,10 @@ class AppController extends ChangeNotifier {
       tags.add(current);
     }
     if (tags.isEmpty) {
-      _scheduleQualityRound(delay: const Duration(seconds: 3));
+      _scheduleQualityRound(
+        delay: const Duration(seconds: 3),
+        allowManual: allowManual,
+      );
       return;
     }
     _lastQualityRoundAt = DateTime.now();
@@ -1406,7 +1593,9 @@ class AppController extends ChangeNotifier {
       );
     }
     notifyListeners();
-    _scheduleQualityRound();
+    if (settings.autoSelect && autoMode) {
+      _scheduleQualityRound();
+    }
   }
 
   Future<void> _applyInitialSelection() async {
@@ -1519,9 +1708,17 @@ class AppController extends ChangeNotifier {
     } catch (_) {
       // Diagnostics is best-effort; the regular interval will retry.
     }
-    if (settings.autoSelect && autoMode) {
+    final auto = settings.autoSelect && autoMode;
+    if (auto) {
       _scheduleAutoBestSelection(delay: const Duration(seconds: 1));
       _scheduleQualityRound(delay: const Duration(seconds: 2));
+    } else {
+      // Diagnostics must be able to measure speed even when the user chose a
+      // concrete node. Auto-best is not affected by this manual probe round.
+      _scheduleQualityRound(
+        delay: const Duration(seconds: 2),
+        allowManual: true,
+      );
     }
     notifyListeners();
   }
@@ -1821,6 +2018,28 @@ class AppController extends ChangeNotifier {
         }
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> setProtocolRotationHours(int hours) async {
+    if (settings.protocolRotationHours == hours) return;
+    settings.protocolRotationHours = hours;
+    if (hours > 0) {
+      settings.lastProtocolRotationAt = DateTime.now().millisecondsSinceEpoch;
+      final current = _autoSelectedTag == null
+          ? null
+          : _nodeByTag[_autoSelectedTag!];
+      if (current != null) {
+        settings.protocolRotationLast = current.type.toLowerCase();
+      }
+    }
+    await _saveSettings();
+    notifyListeners();
+    if (hours > 0 &&
+        status == VpnStatus.connected &&
+        settings.autoSelect &&
+        autoMode) {
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 500));
     }
   }
 

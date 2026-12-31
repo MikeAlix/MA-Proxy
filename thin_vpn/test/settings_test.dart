@@ -61,6 +61,20 @@ void main() {
     expect(AppSettings.fromJson({'dnsPreset': 'quad9'}).dnsPreset, 'quad9');
   });
 
+  test('protocol rotation defaults to 12 hours and round-trips', () {
+    final defaults = AppSettings();
+    expect(defaults.protocolRotationHours, 12);
+    final restored = AppSettings.fromJson({
+      'protocolRotationHours': 24,
+      'protocolRotationLast': 'hysteria2',
+      'lastProtocolRotationAt': 123456,
+    });
+    expect(restored.protocolRotationHours, 24);
+    expect(restored.protocolRotationLast, 'hysteria2');
+    expect(restored.lastProtocolRotationAt, 123456);
+    expect(AppSettings.fromJson({'protocolRotationHours': 0}).protocolRotationHours, 0);
+  });
+
   test('all domains through proxy drops the RU region rules', () {
     final settings = AppSettings(domainMode: 'allProxy');
     final json = buildHiddifySettingsJson(settings);

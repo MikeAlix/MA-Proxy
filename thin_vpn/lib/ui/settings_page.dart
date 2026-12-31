@@ -86,6 +86,19 @@ class SettingsPage extends StatelessWidget {
                       child: Divider(height: 1, color: AppColors.border(dark)),
                     ),
                     _NavRow(
+                      icon: Icons.swap_horiz_rounded,
+                      title: l.settingsProtocolRotation,
+                      subtitle: l.protocolRotationValue(
+                        settings.protocolRotationHours,
+                      ),
+                      onTap: () =>
+                          showProtocolRotationDialog(context, controller),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Divider(height: 1, color: AppColors.border(dark)),
+                    ),
+                    _NavRow(
                       icon: Icons.sync_rounded,
                       title: l.settingsAutoUpdate,
                       subtitle: autoUpdateSubtitle,
@@ -99,11 +112,16 @@ class SettingsPage extends StatelessWidget {
                       icon: Icons.monitor_heart_rounded,
                       title: l.settingsDiagnostics,
                       subtitle: l.settingsDiagnosticsSubtitle,
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (_) =>
-                            _DiagnosticsDialog(controller: controller, l: l),
-                      ),
+                      onTap: () {
+                        // Opening Diagnostics also refreshes URL-test delays
+                        // and real download speeds (works in manual mode too).
+                        unawaited(controller.refreshQualityNow());
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) =>
+                              _DiagnosticsDialog(controller: controller, l: l),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -2471,7 +2489,10 @@ class _DiagnosticsDialog extends StatelessWidget {
                             _row(
                               context,
                               l.diagnosticsMode,
-                              l.diagnosticsQualityOn,
+                              controller.settings.autoSelect &&
+                                      controller.autoMode
+                                  ? l.diagnosticsQualityOn
+                                  : l.diagnosticsManualMode,
                             ),
                             if (Platform.isAndroid)
                               _row(

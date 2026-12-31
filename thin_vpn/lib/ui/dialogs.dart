@@ -1237,6 +1237,123 @@ class _DomainModeDialogState extends State<_DomainModeDialog> {
 }
 
 // -----------------------------------------------------------------------------
+// Protocol rotation interval dialog
+
+Future<void> showProtocolRotationDialog(
+  BuildContext context,
+  AppController controller,
+) async {
+  final result = await showDialog<int>(
+    context: context,
+    builder: (_) => _ProtocolRotationDialog(
+      initialHours: controller.settings.protocolRotationHours,
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  await runUiAction(
+    context,
+    () => controller.setProtocolRotationHours(result),
+  );
+}
+
+class _ProtocolRotationDialog extends StatefulWidget {
+  const _ProtocolRotationDialog({required this.initialHours});
+
+  final int initialHours;
+
+  @override
+  State<_ProtocolRotationDialog> createState() =>
+      _ProtocolRotationDialogState();
+}
+
+class _ProtocolRotationDialogState extends State<_ProtocolRotationDialog> {
+  late int _hours;
+
+  @override
+  void initState() {
+    super.initState();
+    _hours = widget.initialHours == 0 || widget.initialHours == 24
+        ? widget.initialHours
+        : 12;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AlertDialog(
+      title: Text(l.protocolRotationDialogTitle),
+      contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ChoiceRow(
+                icon: Icons.block_rounded,
+                title: l.protocolRotationValue(0),
+                subtitle: l.protocolRotationOffSubtitle,
+                subtitleMaxLines: 3,
+                selected: _hours == 0,
+                onTap: () => setState(() => _hours = 0),
+                trailing: _RadioMark(selected: _hours == 0),
+              ),
+              const SizedBox(height: 8),
+              _ChoiceRow(
+                icon: Icons.schedule_rounded,
+                title: l.protocolRotationValue(12),
+                subtitle: l.protocolRotation12hSubtitle,
+                subtitleMaxLines: 3,
+                selected: _hours == 12,
+                onTap: () => setState(() => _hours = 12),
+                trailing: _RadioMark(selected: _hours == 12),
+              ),
+              const SizedBox(height: 8),
+              _ChoiceRow(
+                icon: Icons.schedule_rounded,
+                title: l.protocolRotationValue(24),
+                subtitle: l.protocolRotation24hSubtitle,
+                subtitleMaxLines: 3,
+                selected: _hours == 24,
+                onTap: () => setState(() => _hours = 24),
+                trailing: _RadioMark(selected: _hours == 24),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l.protocolRotationNote,
+                  style: TextStyle(
+                    fontFamily: AppText.bodyFamily,
+                    fontFamilyFallback: AppText.fallback,
+                    fontSize: 11.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.muted(
+                      Theme.of(context).brightness == Brightness.dark,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        _DialogCancelButton(),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_hours),
+          style: FilledButton.styleFrom(
+            enabledMouseCursor: SystemMouseCursors.click,
+          ),
+          child: Text(l.apply),
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
 // Subscription auto-update interval dialog
 
 Future<void> showAutoUpdateDialog(

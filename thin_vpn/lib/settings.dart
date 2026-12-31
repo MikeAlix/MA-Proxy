@@ -38,6 +38,9 @@ class AppSettings {
     this.autoStart = true,
     this.perAppEnabled = false,
     this.autoSelect = true,
+    this.protocolRotationHours = 12,
+    this.lastProtocolRotationAt,
+    this.protocolRotationLast = '',
     this.selectedNodeTag,
     this.domainMode = 'ruDirect',
     this.language = 'ru',
@@ -66,6 +69,9 @@ class AppSettings {
   bool autoStart;
   bool perAppEnabled;
   bool autoSelect;
+  int protocolRotationHours;
+  int? lastProtocolRotationAt;
+  String protocolRotationLast;
 
   /// Last manually chosen node (persisted together with autoSelect=false).
   String? selectedNodeTag;
@@ -175,6 +181,9 @@ class AppSettings {
     'autoStart': autoStart,
     'perAppEnabled': perAppEnabled,
     'autoSelect': autoSelect,
+    'protocolRotationHours': protocolRotationHours,
+    'lastProtocolRotationAt': lastProtocolRotationAt,
+    'protocolRotationLast': protocolRotationLast,
     'selectedNodeTag': selectedNodeTag,
     'domainMode': domainMode,
     'language': language,
@@ -229,6 +238,15 @@ class AppSettings {
       autoStart: json['autoStart'] != false,
       perAppEnabled: json['perAppEnabled'] == true,
       autoSelect: json['autoSelect'] != false,
+      protocolRotationHours: switch (json['protocolRotationHours']) {
+        0 => 0,
+        24 => 24,
+        _ => 12,
+      },
+      lastProtocolRotationAt: int.tryParse(
+        json['lastProtocolRotationAt']?.toString() ?? '',
+      ),
+      protocolRotationLast: json['protocolRotationLast']?.toString() ?? '',
       selectedNodeTag: json['selectedNodeTag']?.toString(),
       domainMode: domainMode == 'allProxy' ? 'allProxy' : 'ruDirect',
       language: language == 'en' ? 'en' : 'ru',
