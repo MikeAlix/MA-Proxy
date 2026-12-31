@@ -15,7 +15,25 @@ const Set<String> udpOnlyProtocols = {
   'wireguard',
   'juicity',
   'shadowquic',
+  'awg',
 };
+
+/// True for protocols/links whose actual transport is UDP. Mieru supports both
+/// TCP and UDP, so its variant is distinguished by the transport/name suffix.
+bool isUdpOnlyNode({
+  required String type,
+  required String name,
+  String transport = '',
+}) {
+  final protocol = type.toLowerCase();
+  if (udpOnlyProtocols.contains(protocol)) return true;
+  if (protocol == 'mieru') {
+    if (transport.toLowerCase() == 'udp') return true;
+    final tag = name.toLowerCase();
+    if (RegExp(r'(^|[-_ ])udp($|[-_ ])').hasMatch(tag)) return true;
+  }
+  return false;
+}
 
 /// A later quality-score change must beat the current node by this factor.
 const double autoBestSpeedImprovement = 1.15;
@@ -52,7 +70,7 @@ List<AutoBestCandidate> _candidates({
   bool useQuality = false,
 }) {
   if (group == null) return const [];
-  final raw = <({String tag, int delay, int speed, bool measuredSpeed})>[];
+  var raw = <({String tag, int delay, int speed, bool measuredSpeed})>[];
   for (final item in group.items) {
     final tag = item.tag;
     final delay = item.urlTestDelay;
@@ -60,12 +78,6 @@ List<AutoBestCandidate> _candidates({
     if (delay <= 0 || delay >= autoBestMaxDelayMs) continue;
     final rawSpeed = downloadSpeeds[tag] ?? 0;
     final measuredSpeed = useQuality && rawSpeed > 0;
-    // A UDP-only node without a fresh speed result is not allowed to win on
-    // cellular: its URL-test ping can look good while the operator throttles
-    // or drops the actual QUIC/UDP payload.
-    if (mobileProfile && udpOnlyTags.contains(tag) && !measuredSpeed) {
-      continue;
-    }
     raw.add((
       tag: tag,
       delay: delay,
@@ -74,6 +86,15 @@ List<AutoBestCandidate> _candidates({
     ));
   }
   if (raw.isEmpty) return const [];
+
+  // On cellular, UDP is commonly throttled or dropped while TCP still works.
+  // Prefer any working TCP node; only fall back to UDP when no TCP node has a
+  // successful URL test. Unmeasured UDP is allowed in that fallback case too,
+  // because otherwise a UDP-only subscription could never connect.
+  if (mobileProfile) {
+    final tcp = raw.where((c) => !udpOnlyTags.contains(c.tag)).toList();
+    if (tcp.isNotEmpty) raw = tcp;
+  }
 
   // The quality score is the equal-weight average of two normalized values:
   //   speed  = speed / best measured speed      (1 for the fastest node)

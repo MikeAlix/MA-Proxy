@@ -593,7 +593,7 @@ void main() {
       expect(best?.measuredSpeed, isFalse);
     });
 
-    test('mobile profile requires a measured speed for UDP-only nodes', () {
+    test('mobile profile prefers TCP and falls back to UDP', () {
       final unverified = fastestAutoCandidate(
         group: CoreAutoGroup(
           tag: 'lowest',
@@ -618,7 +618,7 @@ void main() {
           udpOnlyTags: {'udp-node'},
           mobileProfile: true,
         ),
-        isNull,
+        isNotNull,
       );
       final verified = fastestAutoCandidate(
         group: CoreAutoGroup(
@@ -634,8 +634,22 @@ void main() {
         mobileProfile: true,
         useQuality: true,
       );
-      expect(verified?.tag, 'udp-node');
-      expect(verified?.measuredSpeed, isTrue);
+      // A working TCP node wins over a faster measured UDP node on cellular.
+      expect(verified?.tag, 'tcp-node');
+      // With no TCP node at all, UDP remains available as a fallback.
+      final udpOnly = fastestAutoCandidate(
+        group: CoreAutoGroup(
+          tag: 'lowest',
+          items: [CoreGroupItem(tag: 'udp-node', urlTestDelay: 15)],
+        ),
+        nodeTags: {'udp-node'},
+        downloadSpeeds: {'udp-node': 3000000},
+        udpOnlyTags: {'udp-node'},
+        mobileProfile: true,
+        useQuality: true,
+      );
+      expect(udpOnly?.tag, 'udp-node');
+      expect(udpOnly?.measuredSpeed, isTrue);
     });
 
     test(

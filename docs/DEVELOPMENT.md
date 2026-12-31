@@ -77,7 +77,18 @@ APK и Windows portable ZIP в Git не коммитятся: они публи�
 - Для нового канала публикации (Google Play) используйте Play App Signing; не заменяйте ключ без
   плана сохранения обновлений уже установленных APK.
 
-## Проверки текущей версии 1.8.10
+## Проверки текущей версии 1.8.11
+
+- Сотовая сеть: если есть хотя бы один рабочий TCP-узел (SSH тоже TCP), UDP-узлы
+  в автовыборе не участвуют. UDP остаётся fallback только когда ни один TCP-узел
+  не прошёл URL-тест; в этом случае разрешены и ещё не измеренные UDP-узлы.
+- К UDP-only добавлен `awg`; Mieru UDP отличается от Mieru TCP по transport/имени
+  (`-udp`/`-tcp`), поэтому на сотовой сети Mieru TCP выбирается, а Mieru UDP
+  откладывается как fallback.
+- `flutter test`: 44/44; `flutter analyze`: 0 ошибок/предупреждений, 52 info.
+- Версия: `1.8.11+36`; Android `versionCode 2036`.
+
+## Проверки версии 1.8.10
 
 - Private-обновления: манифест `https://ma.web-zapravka.ru/hbs83w83f9fdow8fhjwof/ma_proxy/apk/latest.json`
   (`version`, `build`, `android.url`, `android.sha256`, при наличии `windows`).

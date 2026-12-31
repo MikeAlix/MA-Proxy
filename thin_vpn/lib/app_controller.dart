@@ -483,7 +483,12 @@ class AppController extends ChangeNotifier {
   DateTime? get lastQualityRoundAt => _lastQualityRoundAt;
   Set<String> get _udpOnlyNodeTags => {
     for (final node in nodes)
-      if (udpOnlyProtocols.contains(node.type.toLowerCase())) node.internalTag,
+      if (isUdpOnlyNode(
+        type: node.type,
+        name: node.name,
+        transport: node.transport,
+      ))
+        node.internalTag,
   };
   Set<String> _autoEligibleTags() => _nodeByTag.keys.toSet();
   Set<String> get _sshNodeTags => {

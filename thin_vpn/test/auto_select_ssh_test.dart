@@ -185,4 +185,18 @@ void main() {
     );
     expect(best?.tag, 'mieru');
   });
+
+  test('UDP classification distinguishes Mieru TCP and UDP variants', () {
+    expect(
+      isUdpOnlyNode(type: 'mieru', name: 'mieru-adman-swapl-udp'),
+      isTrue,
+    );
+    expect(
+      isUdpOnlyNode(type: 'mieru', name: 'mieru-adman-swapl-tcp'),
+      isFalse,
+    );
+    expect(isUdpOnlyNode(type: 'hysteria2', name: 'hys2-node'), isTrue);
+    expect(isUdpOnlyNode(type: 'awg', name: 'awg-node'), isTrue);
+    expect(isUdpOnlyNode(type: 'ssh', name: 'ssh-udp'), isFalse);
+  });
 }
