@@ -2,12 +2,16 @@ package com.maproxy.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.net.VpnService
 import android.net.ConnectivityManager
@@ -69,6 +73,8 @@ class MaProxyPlugin :
         const val EVENTS = "com.maproxy.app/events"
         private const val REQ_NOTIFICATIONS = 42001
         private const val REQ_VPN = 42002
+        private const val BACKGROUND_CHANNEL_ID = "ma_proxy_background_checks"
+        private const val BACKGROUND_NOTIF_ID = 42003
         private const val FLAGS_PREFS = "maproxy_flags"
         private const val KEY_DESIRED_CONNECTED = "desired_connected"
         private const val KEY_GRPC_PORT = "grpc_port"
@@ -379,6 +385,8 @@ class MaProxyPlugin :
             "isAlwaysOnVpnEnabled" -> result.success(isAlwaysOnVpnEnabled())
             "openVpnSettings" -> result.success(openVpnSettings())
             "openUrl" -> result.success(openExternalUrl(call.arguments as? String))
+            "showBackgroundCheckNotification" ->
+                result.success(showBackgroundCheckNotification(call.arguments as? Map<*, *>))
             "getFilesDir" -> result.success(ctx?.filesDir?.absolutePath ?: "")
             "claimForegroundSession" -> {
                 claimBackgroundSession()
@@ -955,6 +963,55 @@ class MaProxyPlugin :
         }.getOrDefault(false)
     }
 
+    private fun showBackgroundCheckNotification(args: Map<*, *>?): Boolean {
+        val c = ctx ?: return false
+        val title = args?.get("title")?.toString()?.trim().orEmpty().ifEmpty { "MA Proxy" }
+        val body = args?.get("body")?.toString()?.trim().orEmpty()
+        if (body.isEmpty()) return false
+        return runCatching {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                nm.getNotificationChannel(BACKGROUND_CHANNEL_ID) == null
+            ) {
+                val channel = NotificationChannel(
+                    BACKGROUND_CHANNEL_ID,
+                    "MA Proxy background checks",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = "Background work, battery optimization and notification checks"
+                }
+                nm.createNotificationChannel(channel)
+            }
+            val contentIntent = PendingIntent.getActivity(
+                c,
+                2,
+                Intent(c, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                ),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val builder =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Notification.Builder(c, BACKGROUND_CHANNEL_ID)
+                } else {
+                    @Suppress("DEPRECATION")
+                    Notification.Builder(c)
+                }
+            val notification = builder
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setSmallIcon(R.drawable.ic_stat_logo)
+                .setColor(0xFF2F7BFF.toInt())
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .build()
+            nm.notify(BACKGROUND_NOTIF_ID, notification)
+            true
+        }.getOrDefault(false)
+    }
+
     // ------------------------------------------------------------------ misc
 
     private fun appVersionString(): String {
@@ -963,4 +1020,5 @@ class MaProxyPlugin :
             c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "1.0.0"
         }.getOrDefault("1.0.0")
     }
+
 }

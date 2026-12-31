@@ -43,6 +43,24 @@ void main() {
     );
   });
 
+  test('DNS defaults to Cloudflare DoH and old default migrates once', () {
+    final defaults = AppSettings();
+    expect(defaults.dnsPreset, 'cloudflare');
+    expect(defaults.remoteDnsAddress, 'https://1.1.1.1/dns-query');
+    expect(
+      AppSettings.fromJson({'dnsPreset': 'google'}).dnsPreset,
+      'cloudflare',
+    );
+    expect(
+      AppSettings.fromJson({
+        'dnsPreset': 'google',
+        'dnsPresetExplicit': true,
+      }).dnsPreset,
+      'google',
+    );
+    expect(AppSettings.fromJson({'dnsPreset': 'quad9'}).dnsPreset, 'quad9');
+  });
+
   test('all domains through proxy drops the RU region rules', () {
     final settings = AppSettings(domainMode: 'allProxy');
     final json = buildHiddifySettingsJson(settings);

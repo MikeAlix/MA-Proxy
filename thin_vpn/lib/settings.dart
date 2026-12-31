@@ -31,7 +31,8 @@ String normalizeRange(String? value, String fallback, {required int max}) {
 
 class AppSettings {
   AppSettings({
-    this.dnsPreset = 'google',
+    this.dnsPreset = 'cloudflare',
+    this.dnsPresetExplicit = false,
     this.customDns = '',
     this.themeMode = 'system',
     this.autoStart = true,
@@ -42,6 +43,7 @@ class AppSettings {
     this.language = 'ru',
     this.autoUpdateMinutes = 60,
     this.lastUpdateCheckAt,
+    this.lastBackgroundCheckAt,
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
     this.tlsFragment = true,
@@ -58,6 +60,7 @@ class AppSettings {
        perAppPackages = perAppPackages ?? [];
 
   String dnsPreset;
+  bool dnsPresetExplicit;
   String customDns;
   String themeMode;
   bool autoStart;
@@ -75,6 +78,9 @@ class AppSettings {
 
   /// Epoch milliseconds of the last successful app update check (weekly).
   int? lastUpdateCheckAt;
+
+  /// Epoch milliseconds of the last daily Android background-health check.
+  int? lastBackgroundCheckAt;
 
   /// Android profile: 60 s URL tests, prefer TCP/TLS and trust UDP-only
   /// protocols only after a successful speed probe.
@@ -156,13 +162,14 @@ class AppSettings {
     return kDnsPresets
         .firstWhere(
           (preset) => preset.id == dnsPreset,
-          orElse: () => kDnsPresets[1],
+          orElse: () => kDnsPresets.first,
         )
         .address;
   }
 
   Map<String, dynamic> toJson() => {
     'dnsPreset': dnsPreset,
+    'dnsPresetExplicit': dnsPresetExplicit,
     'customDns': customDns,
     'themeMode': themeMode,
     'autoStart': autoStart,
@@ -173,6 +180,7 @@ class AppSettings {
     'language': language,
     'autoUpdateMinutes': autoUpdateMinutes,
     'lastUpdateCheckAt': lastUpdateCheckAt,
+    'lastBackgroundCheckAt': lastBackgroundCheckAt,
     'mobileProfile': mobileProfile,
     'russianTestUrl': normalizedTestUrl,
     'tlsFragment': tlsFragment,
@@ -186,6 +194,18 @@ class AppSettings {
     'perAppPaths': perAppPaths,
     'perAppPackages': perAppPackages,
   };
+
+  /// Cloudflare DoH is the new default. Older settings saved the previous
+  /// default ("google") without an explicit-choice marker; migrate that once.
+  /// A later explicit choice of Google sets dnsPresetExplicit and is preserved.
+  static String _migrateDnsPreset(Map<String, dynamic> json) {
+    final raw = json['dnsPreset']?.toString();
+    if (raw == null || raw.isEmpty) return 'cloudflare';
+    if (raw == 'google' && json['dnsPresetExplicit'] != true) {
+      return 'cloudflare';
+    }
+    return raw;
+  }
 
   static AppSettings fromJson(Map<String, dynamic> json) {
     final domainMode = json['domainMode']?.toString();
@@ -202,7 +222,8 @@ class AppSettings {
         : int.tryParse(spoofTtlRaw?.toString() ?? '') ?? 8;
     final spoofSni = json['tlsSpoofSni']?.toString().trim() ?? '';
     return AppSettings(
-      dnsPreset: json['dnsPreset']?.toString() ?? 'google',
+      dnsPreset: _migrateDnsPreset(json),
+      dnsPresetExplicit: json['dnsPresetExplicit'] == true,
       customDns: json['customDns']?.toString() ?? '',
       themeMode: json['themeMode']?.toString() ?? 'system',
       autoStart: json['autoStart'] != false,
@@ -216,6 +237,9 @@ class AppSettings {
           : 60,
       lastUpdateCheckAt: int.tryParse(
         json['lastUpdateCheckAt']?.toString() ?? '',
+      ),
+      lastBackgroundCheckAt: int.tryParse(
+        json['lastBackgroundCheckAt']?.toString() ?? '',
       ),
       mobileProfile: json['mobileProfile'] != false,
       russianTestUrl:

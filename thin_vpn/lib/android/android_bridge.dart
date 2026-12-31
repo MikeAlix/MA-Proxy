@@ -233,6 +233,22 @@ class AndroidBridge {
     }
   }
 
+  /// Shows a local system notification for the daily background health check.
+  static Future<bool> showBackgroundCheckNotification({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      return await _invoke<bool>('showBackgroundCheckNotification', {
+            'title': title,
+            'body': body,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Absolute app-private files directory (`/data/user/0/com.maproxy.app/files`),
   /// used by the headless always-on session to resolve the `portable_data`
   /// layout without relying on UI plugins.

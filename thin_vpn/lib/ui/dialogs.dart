@@ -1085,11 +1085,10 @@ class _DnsDialogState extends State<_DnsDialog> {
                         title: item.id == 'custom'
                             ? l.dnsPresetCustom
                             : item.label,
-                        subtitle: item.id == 'custom'
-                            ? (customValue.isEmpty
-                                  ? l.settingsDnsCustomNotSet
-                                  : customValue)
-                            : item.address,
+                        subtitle:
+                            '${l.dnsPresetDescription(item.id)}\n'
+                            '${item.id == 'custom' ? (customValue.isEmpty ? l.settingsDnsCustomNotSet : customValue) : item.address}',
+                        subtitleMaxLines: 3,
                         selected: _preset == item.id,
                         onTap: () => setState(() => _preset = item.id),
                         trailing: _RadioMark(selected: _preset == item.id),

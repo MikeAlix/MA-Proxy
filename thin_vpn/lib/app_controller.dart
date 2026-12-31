@@ -147,6 +147,7 @@ class AppController extends ChangeNotifier {
   bool updateCheckRunning = false;
   UpdateInfo? availableUpdate;
   String? updateCheckError;
+  bool backgroundCheckRunning = false;
   Timer? _autoUpdateRetryTimer;
   int _autoUpdateFailures = 0;
   DateTime? _nextAutoUpdateRetryAt;
@@ -172,6 +173,8 @@ class AppController extends ChangeNotifier {
   Timer? _autoUpdateTimer;
   Timer? _autoUpdateStartupTimer;
   Timer? _updateCheckStartupTimer;
+  Timer? _backgroundCheckStartupTimer;
+  Timer? _backgroundCheckTimer;
   Timer? _idleShutdownTimer;
   Timer? _autoUpdateImmediateTimer;
   Timer? _autoBestTimer;
@@ -270,6 +273,14 @@ class AppController extends ChangeNotifier {
     }
     if (Platform.isAndroid) {
       await refreshAndroidPermissions();
+      if (!headlessSession) {
+        _backgroundCheckStartupTimer = Timer(const Duration(seconds: 15), () {
+          unawaited(_maybeDailyBackgroundCheck());
+        });
+        _backgroundCheckTimer = Timer.periodic(const Duration(hours: 6), (_) {
+          unawaited(_maybeDailyBackgroundCheck());
+        });
+      }
     }
     notifyListeners();
   }
@@ -672,6 +683,47 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Once a day check that Android still allows background work: battery
+  /// optimization is off and notifications are allowed. If something is
+  /// missing and notifications work, show a local system notification.
+  Future<void> _maybeDailyBackgroundCheck() async {
+    if (!Platform.isAndroid || headlessSession || backgroundCheckRunning) {
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = settings.lastBackgroundCheckAt;
+    const day = Duration(hours: 24);
+    if (last != null && now - last < day.inMilliseconds) return;
+    backgroundCheckRunning = true;
+    try {
+      await refreshAndroidPermissions();
+      settings.lastBackgroundCheckAt = now;
+      await _saveSettings();
+      final issues = <String>[];
+      if (!androidBatteryExempt) {
+        issues.add(
+          '${_l.androidBatteryOptimization}: ${_l.androidNotAllowed}',
+        );
+      }
+      if (!androidNotificationsEnabled) {
+        issues.add(
+          '${_l.androidNotifications}: ${_l.androidNotificationsDenied}',
+        );
+      }
+      if (issues.isNotEmpty && androidNotificationsEnabled) {
+        await AndroidBridge.showBackgroundCheckNotification(
+          title: _l.androidBackgroundCheckTitle,
+          body: _l.androidBackgroundCheckBody(issues.join('; ')),
+        );
+      }
+    } catch (_) {
+      // Best-effort: the next resume or daily tick retries.
+    } finally {
+      backgroundCheckRunning = false;
+      notifyListeners();
+    }
+  }
+
   /// Re-attaches to a VPN/core that is still running when the Flutter engine
   /// was recreated (activity destroyed while the foreground service kept the
   /// tunnel up).  Returns true when the existing connection was adopted.
@@ -700,6 +752,7 @@ class AppController extends ChangeNotifier {
   Future<void> handleAndroidResume() async {
     if (!Platform.isAndroid) return;
     await refreshAndroidPermissions();
+    unawaited(_maybeDailyBackgroundCheck());
     if (isBusy || _recovering || _recoveryScheduled) return;
     if (status != VpnStatus.disconnected) return;
     final desired = await AndroidBridge.getDesiredConnected();
@@ -1708,12 +1761,14 @@ class AppController extends ChangeNotifier {
   Future<void> setDnsPreset(String preset) async {
     if (settings.dnsPreset == preset) return;
     settings.dnsPreset = preset;
+    settings.dnsPresetExplicit = true;
     await _settingsChanged(reconnect: true);
   }
 
   Future<void> setCustomDns(String address) async {
     settings.customDns = address.trim();
     if (settings.dnsPreset != 'custom') settings.dnsPreset = 'custom';
+    settings.dnsPresetExplicit = true;
     await _settingsChanged(reconnect: true);
   }
 
@@ -2084,6 +2139,10 @@ class AppController extends ChangeNotifier {
     _autoUpdateStartupTimer = null;
     _updateCheckStartupTimer?.cancel();
     _updateCheckStartupTimer = null;
+    _backgroundCheckStartupTimer?.cancel();
+    _backgroundCheckStartupTimer = null;
+    _backgroundCheckTimer?.cancel();
+    _backgroundCheckTimer = null;
     _autoUpdateImmediateTimer?.cancel();
     _autoUpdateImmediateTimer = null;
     _autoUpdateRetryTimer?.cancel();

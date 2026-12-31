@@ -168,6 +168,35 @@ class L {
       _t('Свой адрес не задан', 'No custom address set');
   String get settingsCustomDnsHint => 'https://…/dns-query';
   String get dnsPresetCustom => _t('Свой адрес', 'Custom address');
+  String dnsPresetDescription(String id) {
+    switch (id) {
+      case 'cloudflare':
+        return _t(
+          'DoH, шифрованный, без фильтрации — рекомендуется; при недоступности используется следующий DNS',
+          'DoH, encrypted, no filtering — recommended; falls back to the next DNS if unavailable',
+        );
+      case 'google':
+        return _t(
+          'DNS over TCP, простой и максимально совместимый',
+          'DNS over TCP, simple and most compatible',
+        );
+      case 'quad9':
+        return _t(
+          'DNS over TCP, блокирует вредоносные домены',
+          'DNS over TCP, blocks malicious domains',
+        );
+      case 'adguard':
+        return _t(
+          'DoH с фильтрацией рекламы и трекеров',
+          'DoH with ad and tracker filtering',
+        );
+      default:
+        return _t(
+          'Свой DoH/TCP DNS-сервер',
+          'Custom DoH/TCP DNS server',
+        );
+    }
+  }
   String get settingsRussianDomains =>
       _t('Российские домены', 'Russian domains');
   String get domainRuDirectTitle =>
@@ -678,6 +707,12 @@ class L {
   String get androidBgSetupIntro => _t(
     'Android может останавливать приложение в фоне. Разрешите фоновую активность, автозапуск и уведомления и отключите оптимизацию батареи.',
     'Android may stop the app in the background. Allow background activity, auto-start and notifications, and turn off battery optimization.',
+  );
+  String get androidBackgroundCheckTitle =>
+      _t('Проверка фоновой работы', 'Background check');
+  String androidBackgroundCheckBody(String issues) => _t(
+    'Не настроено: $issues. Нажмите, чтобы открыть приложение и исправить.',
+    'Not configured: $issues. Tap to open the app and fix.',
   );
   String get androidBatteryOptimization =>
       _t('Оптимизация батареи', 'Battery optimization');
