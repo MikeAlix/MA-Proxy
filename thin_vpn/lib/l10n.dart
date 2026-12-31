@@ -391,10 +391,15 @@ class L {
       _t('Проверить обновления', 'Check for updates');
   String get settingsUpdateChecking =>
       _t('Проверка обновлений…', 'Checking for updates…');
-  String get settingsUpdateCheckSubtitle => _t(
-    'Через GitHub · автоматически раз в неделю',
-    'Via GitHub · automatically once a week',
-  );
+  String get settingsUpdateCheckSubtitle => kIsPrivateBuild
+      ? _t(
+          'Через сервер обновлений · автоматически раз в неделю',
+          'Via update server · automatically once a week',
+        )
+      : _t(
+          'Через GitHub · автоматически раз в неделю',
+          'Via GitHub · automatically once a week',
+        );
   String get settingsUpdateAvailableTitle =>
       _t('Доступно обновление', 'Update available');
   String settingsUpdateAvailable(String version) => _t(
@@ -405,12 +410,22 @@ class L {
     'Вышла публичная версия $version. Private-сборку обновите самостоятельно.',
     'Public version $version is out. Update the private build manually.',
   );
+  String settingsPrivateUpdateAvailable(String version) => _t(
+    'Доступна версия $version Private',
+    'Private version $version is available',
+  );
+  String settingsPrivateUpdatePrompt(String version) => _t(
+    'Доступна версия $version Private. Скачайте APK и установите поверх текущей сборки.',
+    'Private version $version is available. Download the APK and install it over the current build.',
+  );
   String get settingsUpdateUpToDate =>
       _t('Установлена последняя версия', 'You have the latest version');
   String get settingsUpdateError =>
       _t('Не удалось проверить обновления', 'Could not check for updates');
   String get settingsUpdateOpenRelease =>
       _t('Открыть релиз', 'Open release');
+  String get settingsUpdateDownload =>
+      _t('Скачать обновление', 'Download update');
   // -------------------------------------------------------------------------
   // Subscriptions sheet
 

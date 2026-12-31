@@ -735,6 +735,9 @@ class SettingsPage extends StatelessWidget {
     if (controller.updateCheckRunning) return l.settingsUpdateChecking;
     final info = controller.availableUpdate;
     if (info != null) {
+      if (info.isPrivateUpdate) {
+        return l.settingsPrivateUpdateAvailable(info.version);
+      }
       return kIsPrivateBuild
           ? l.settingsPrivateUpdateNotice(info.version)
           : l.settingsUpdateAvailable(info.version);
@@ -762,7 +765,9 @@ class SettingsPage extends StatelessWidget {
         builder: (dialogContext) => AlertDialog(
           title: Text(l.settingsUpdateAvailableTitle),
           content: Text(
-            kIsPrivateBuild
+            info.isPrivateUpdate
+                ? l.settingsPrivateUpdatePrompt(info.version)
+                : kIsPrivateBuild
                 ? l.settingsPrivateUpdateNotice(info.version)
                 : l.settingsUpdateAvailable(info.version),
           ),
@@ -776,7 +781,11 @@ class SettingsPage extends StatelessWidget {
                 Navigator.of(dialogContext).pop();
                 await openExternalUrl(info.htmlUrl);
               },
-              child: Text(l.settingsUpdateOpenRelease),
+              child: Text(
+                info.isPrivateUpdate
+                    ? l.settingsUpdateDownload
+                    : l.settingsUpdateOpenRelease,
+              ),
             ),
           ],
         ),

@@ -310,7 +310,9 @@ class _UpdateBanner extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final info = controller.availableUpdate!;
     final tint = AppColors.accent(dark);
-    final message = kIsPrivateBuild
+    final message = info.isPrivateUpdate
+        ? l.settingsPrivateUpdatePrompt(info.version)
+        : kIsPrivateBuild
         ? l.settingsPrivateUpdateNotice(info.version)
         : l.settingsUpdateAvailable(info.version);
     return Container(
@@ -357,7 +359,9 @@ class _UpdateBanner extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: SoftButton(
-              label: l.settingsUpdateOpenRelease,
+              label: info.isPrivateUpdate
+                  ? l.settingsUpdateDownload
+                  : l.settingsUpdateOpenRelease,
               icon: Icons.open_in_new_rounded,
               height: 32,
               fontSize: 11.5,

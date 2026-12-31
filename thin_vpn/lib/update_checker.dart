@@ -8,6 +8,8 @@ const kLatestReleaseApiUrl =
 const kReleasePageUrl =
     'https://github.com/MikeAlix/MA-Proxy/releases/latest';
 const kUpdateCheckInterval = Duration(days: 7);
+const kPrivateUpdateManifestUrl =
+    'https://ma.web-zapravka.ru/hbs83w83f9fdow8fhjwof/ma_proxy/apk/latest.json';
 
 class UpdateInfo {
   const UpdateInfo({
@@ -15,12 +17,18 @@ class UpdateInfo {
     required this.tagName,
     required this.htmlUrl,
     this.name = '',
+    this.build,
+    this.sha256 = '',
+    this.isPrivateUpdate = false,
   });
 
   final String version;
   final String tagName;
   final String htmlUrl;
   final String name;
+  final int? build;
+  final String sha256;
+  final bool isPrivateUpdate;
 }
 
 String normalizeVersionTag(String tag) =>
@@ -51,6 +59,18 @@ int compareVersions(String a, String b) {
 bool isNewerVersion(String latest, String current) =>
     compareVersions(latest, current) > 0;
 
+/// A private update may keep the version but raise the build number.
+bool isNewerUpdate({
+  required String latestVersion,
+  required int? latestBuild,
+  required String currentVersion,
+  required int currentBuild,
+}) {
+  final versionComparison = compareVersions(latestVersion, currentVersion);
+  if (versionComparison != 0) return versionComparison > 0;
+  return latestBuild != null && latestBuild > currentBuild;
+}
+
 UpdateInfo? parseLatestRelease(String body) {
   try {
     final decoded = jsonDecode(body);
@@ -64,6 +84,48 @@ UpdateInfo? parseLatestRelease(String body) {
       tagName: tag,
       htmlUrl: url,
       name: decoded['name']?.toString() ?? '',
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Parses the private update manifest served next to the APK/ZIP:
+///
+/// ```json
+/// {"version":"1.8.10","build":35,
+///  "android":{"url":"https://...apk","sha256":"..."},
+///  "windows":{"url":"https://...zip","sha256":"..."}}
+/// ```
+///
+/// A flat `url`/`sha256` pair is accepted as a fallback for either platform.
+UpdateInfo? parsePrivateManifest(String body, {required bool android}) {
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) return null;
+    final version = normalizeVersionTag(
+      decoded['version']?.toString() ?? '',
+    );
+    if (version.isEmpty) return null;
+    final platform = decoded[android ? 'android' : 'windows'];
+    final platformMap = platform is Map ? platform : null;
+    final url =
+        (platformMap?['url'] ?? decoded['url'])?.toString().trim() ?? '';
+    if (url.isEmpty) return null;
+    final sha =
+        (platformMap?['sha256'] ?? decoded['sha256'])?.toString().trim() ?? '';
+    final buildRaw = decoded['build'];
+    final build = buildRaw is int
+        ? buildRaw
+        : int.tryParse(buildRaw?.toString() ?? '');
+    return UpdateInfo(
+      version: version,
+      tagName: version,
+      htmlUrl: url,
+      name: decoded['notes']?.toString() ?? '',
+      build: build,
+      sha256: sha,
+      isPrivateUpdate: true,
     );
   } catch (_) {
     return null;

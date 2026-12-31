@@ -313,15 +313,47 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       await _ensureEngine();
-      final fetched = await engine.fetchSubscription(kLatestReleaseApiUrl);
-      final info = parseLatestRelease(fetched.content);
-      if (info == null) {
-        throw CoreException(_l.errorUpdateCheckFailed);
+      var privateUpdateResolved = false;
+      if (kIsPrivateBuild) {
+        try {
+          final manifest = await engine.fetchSubscription(
+            kPrivateUpdateManifestUrl,
+          );
+          final privateInfo = parsePrivateManifest(
+            manifest.content,
+            android: Platform.isAndroid,
+          );
+          if (privateInfo != null &&
+              isNewerUpdate(
+                latestVersion: privateInfo.version,
+                latestBuild: privateInfo.build,
+                currentVersion: kAppVersion,
+                currentBuild: kAppBuild,
+              )) {
+            availableUpdate = privateInfo;
+            updateCheckError = null;
+            settings.lastUpdateCheckAt = DateTime.now().millisecondsSinceEpoch;
+            await _saveSettings();
+            privateUpdateResolved = true;
+          }
+        } catch (_) {
+          // Private manifest unavailable: fall back to the public GitHub
+          // notification so the user still learns about a newer release.
+        }
       }
-      availableUpdate = isNewerVersion(info.version, kAppVersion) ? info : null;
-      updateCheckError = null;
-      settings.lastUpdateCheckAt = DateTime.now().millisecondsSinceEpoch;
-      await _saveSettings();
+      if (!privateUpdateResolved) {
+        final fetched = await engine.fetchSubscription(kLatestReleaseApiUrl);
+        final info = parseLatestRelease(fetched.content);
+        if (info == null) {
+          throw CoreException(_l.errorUpdateCheckFailed);
+        }
+        availableUpdate = isNewerVersion(info.version, kAppVersion)
+            ? info
+            : null;
+        updateCheckError = null;
+        settings.lastUpdateCheckAt = DateTime.now().millisecondsSinceEpoch;
+        await _saveSettings();
+      }
     } catch (error) {
       updateCheckError =
           error is CoreException ? error.toString() : _l.errorUpdateCheckFailed;

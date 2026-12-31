@@ -77,7 +77,24 @@ APK и Windows portable ZIP в Git не коммитятся: они публи�
 - Для нового канала публикации (Google Play) используйте Play App Signing; не заменяйте ключ без
   плана сохранения обновлений уже установленных APK.
 
-## Проверки текущей версии 1.8.9
+## Проверки текущей версии 1.8.10
+
+- Private-обновления: манифест `https://ma.web-zapravka.ru/hbs83w83f9fdow8fhjwof/ma_proxy/apk/latest.json`
+  (`version`, `build`, `android.url`, `android.sha256`, при наличии `windows`).
+  Private-сборка сравнивает версию и build, показывает «Доступна версия X Private»
+  и кнопку «Скачать обновление», открывающую APK-ссылку. Если манифест
+  недоступен/невалиден — fallback на прежнее уведомление по публичному GitHub.
+  Public-сборка по-прежнему проверяет GitHub Releases.
+- `scripts/make-private-manifest.ps1` генерирует `dist/latest.json` при private-сборке
+  из версии/build pubspec и SHA-256 private-артефактов; public-сборка его пропускает.
+  Для private 1.8.10 манифест также сохраняется в папке сборки.
+- Private-ветка: встроенная подписка переведена на новый URL
+  `https://ma.web-zapravka.ru/hbs83w83f9fdow8fhjwof/ma_proxy/keys/ma-proxy.txt`
+  (старый `/proxy_keys/ma-proxy.txt` отдаёт 403).
+- `flutter test`: 43/43; `flutter analyze`: 0 ошибок/предупреждений, 52 info.
+- Версия: `1.8.10+35`; Android `versionCode 2035`.
+
+## Проверки версии 1.8.9
 
 - Диагностика: скорость снова измеряется и в ручном режиме. Открытие
   «Диагностики» и кнопка «Проверить сейчас» запускают URL-тест и скоростную

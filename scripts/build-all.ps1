@@ -27,3 +27,4 @@ if ($LASTEXITCODE -ne 0) { throw "Windows build failed ($LASTEXITCODE)" }
 if ($LASTEXITCODE -ne 0) { throw "Android build failed ($LASTEXITCODE)" }
 
 & (Join-Path $PSScriptRoot 'update-checksums.ps1')
+& (Join-Path $PSScriptRoot 'make-private-manifest.ps1')

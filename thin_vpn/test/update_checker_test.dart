@@ -24,4 +24,62 @@ void main() {
     expect(parseLatestRelease('not json'), isNull);
     expect(parseLatestRelease('{"tag_name":""}'), isNull);
   });
+
+  test('private manifest selects the platform URL and compares builds', () {
+    const body = '''
+{
+  "version": "1.8.10",
+  "build": 35,
+  "android": {
+    "url": "https://example.test/MA-Proxy-Private-android-1.8.10-arm64.apk",
+    "sha256": "abc123"
+  },
+  "windows": {
+    "url": "https://example.test/MA-Proxy-Private-portable-win64.zip",
+    "sha256": "def456"
+  }
+}''';
+    final android = parsePrivateManifest(body, android: true);
+    expect(android, isNotNull);
+    expect(android!.version, '1.8.10');
+    expect(android.build, 35);
+    expect(android.isPrivateUpdate, isTrue);
+    expect(android.sha256, 'abc123');
+    expect(android.htmlUrl, endsWith('1.8.10-arm64.apk'));
+    final windows = parsePrivateManifest(body, android: false);
+    expect(windows?.htmlUrl, endsWith('portable-win64.zip'));
+    expect(windows?.sha256, 'def456');
+    expect(
+      isNewerUpdate(
+        latestVersion: '1.8.10',
+        latestBuild: 35,
+        currentVersion: '1.8.9',
+        currentBuild: 34,
+      ),
+      isTrue,
+    );
+    expect(
+      isNewerUpdate(
+        latestVersion: '1.8.10',
+        latestBuild: 35,
+        currentVersion: '1.8.10',
+        currentBuild: 35,
+      ),
+      isFalse,
+    );
+    expect(
+      isNewerUpdate(
+        latestVersion: '1.8.10',
+        latestBuild: 36,
+        currentVersion: '1.8.10',
+        currentBuild: 35,
+      ),
+      isTrue,
+    );
+    expect(parsePrivateManifest('not json', android: true), isNull);
+    expect(
+      parsePrivateManifest('{"version":"1.8.10","android":{}}', android: true),
+      isNull,
+    );
+  });
 }
