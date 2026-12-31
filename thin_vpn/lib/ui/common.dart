@@ -548,8 +548,8 @@ class ThemeToggleButton extends StatelessWidget {
         child: Pressable(
           onTap: () => runUiAction(context, () => controller.setThemeMode(next)),
           borderRadius: 14,
-          hoverScale: 1.06,
-          pressScale: 0.94,
+          hoverScale: 1.0,
+          pressScale: 1.0,
           decoration: BoxDecoration(
             color: dark ? const Color(0xFF111D48) : Colors.white,
             borderRadius: BorderRadius.circular(14),

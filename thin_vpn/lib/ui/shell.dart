@@ -35,8 +35,8 @@ class _AppShellState extends State<AppShell> {
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 340),
-        curve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
       );
     }
   }
@@ -376,13 +376,13 @@ class _NavButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: 16,
       hoverScale: 1.0,
-      pressScale: 0.95,
+      pressScale: 1.0,
       hoverColor: AppColors.brandBlue.withValues(alpha: dark ? 0.10 : 0.05),
       splashColor: AppColors.brandBlue.withValues(alpha: dark ? 0.16 : 0.10),
       semanticLabel: item.label,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
         decoration: selected
             ? BoxDecoration(
                 borderRadius: radius,
@@ -404,13 +404,11 @@ class _NavButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutBack,
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) => ScaleTransition(
-                scale: Tween<double>(begin: 0.7, end: 1.0).animate(animation),
-                child: FadeTransition(opacity: animation, child: child),
-              ),
+              duration: const Duration(milliseconds: 120),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeOut,
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
               child: Icon(
                 selected ? item.activeIcon : item.icon,
                 key: ValueKey<bool>(selected),

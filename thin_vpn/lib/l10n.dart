@@ -320,6 +320,8 @@ class L {
     'Версия $kAppVersion${kIsPrivateBuild ? ' Private' : ''} · движок Hiddify-core 6.2.1',
     'Version $kAppVersion${kIsPrivateBuild ? ' Private' : ''} · Hiddify-core 6.2.1 engine',
   );
+  String get privateBuildBadge =>
+      _t('PRIVATE-СБОРКА', 'PRIVATE BUILD');
   String get aboutSubtitle =>
       _t('Приватность · Скорость · Простота', 'Privacy · Speed · Simplicity');
   String get openDataFolder => _t('Открыть папку данных', 'Open data folder');

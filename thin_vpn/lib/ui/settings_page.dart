@@ -517,6 +517,37 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           const _AboutBrandPanel(),
                           const SizedBox(height: 12),
+                          if (kIsPrivateBuild) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.accent(
+                                  dark,
+                                ).withValues(alpha: dark ? 0.18 : 0.10),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppColors.accent(
+                                    dark,
+                                  ).withValues(alpha: dark ? 0.45 : 0.30),
+                                ),
+                              ),
+                              child: Text(
+                                l.privateBuildBadge,
+                                style: TextStyle(
+                                  fontFamily: AppText.bodyFamily,
+                                  fontFamilyFallback: AppText.fallback,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.7,
+                                  color: AppColors.accent(dark),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           Text(
                             l.aboutVersion,
                             textAlign: TextAlign.center,
