@@ -14,7 +14,8 @@ const kDnsPresets = <DnsPreset>[
   DnsPreset('custom', 'Свой адрес', ''),
 ];
 
-const kDefaultRussianTestUrl = 'https://ya.ru/robots.txt';
+const kDefaultRussianTestUrl = 'https://www.google.com/generate_204';
+const kLegacyRussianTestUrl = 'https://ya.ru/robots.txt';
 
 /// Normalizes a sing-box/Hiddify range such as `10-100` (or a single number).
 String normalizeRange(String? value, String fallback, {required int max}) {
@@ -49,6 +50,7 @@ class AppSettings {
     this.lastBackgroundCheckAt,
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
+    this.russianTestUrlExplicit = false,
     this.tlsFragment = true,
     this.tlsFragmentSize = '10-100',
     this.tlsFragmentSleep = '50-200',
@@ -94,6 +96,7 @@ class AppSettings {
 
   /// HTTPS endpoint used for URL/availability tests (Russian by default).
   String russianTestUrl;
+  bool russianTestUrlExplicit;
 
   /// Experimental TLS fragmentation + mixed-case SNI for DPI-heavy networks.
   bool tlsFragment;
@@ -192,6 +195,7 @@ class AppSettings {
     'lastBackgroundCheckAt': lastBackgroundCheckAt,
     'mobileProfile': mobileProfile,
     'russianTestUrl': normalizedTestUrl,
+    'russianTestUrlExplicit': russianTestUrlExplicit,
     'tlsFragment': tlsFragment,
     'tlsFragmentSize': tlsFragmentSize,
     'tlsFragmentSleep': tlsFragmentSleep,
@@ -212,6 +216,18 @@ class AppSettings {
     if (raw == null || raw.isEmpty) return 'cloudflare';
     if (raw == 'google' && json['dnsPresetExplicit'] != true) {
       return 'cloudflare';
+    }
+    return raw;
+  }
+
+  /// Google's generate_204 is the new neutral default. Older settings saved
+  /// the previous default (ya.ru/robots.txt) without an explicit-choice
+  /// marker; migrate that once, but keep a deliberate custom/legacy choice.
+  static String _migrateRussianTestUrl(Map<String, dynamic> json) {
+    final raw = json['russianTestUrl']?.toString();
+    if (raw == null || raw.isEmpty) return kDefaultRussianTestUrl;
+    if (raw == kLegacyRussianTestUrl && json['russianTestUrlExplicit'] != true) {
+      return kDefaultRussianTestUrl;
     }
     return raw;
   }
@@ -260,8 +276,8 @@ class AppSettings {
         json['lastBackgroundCheckAt']?.toString() ?? '',
       ),
       mobileProfile: json['mobileProfile'] != false,
-      russianTestUrl:
-          json['russianTestUrl']?.toString() ?? kDefaultRussianTestUrl,
+      russianTestUrl: _migrateRussianTestUrl(json),
+      russianTestUrlExplicit: json['russianTestUrlExplicit'] == true,
       tlsFragment: json['tlsFragment'] != false,
       tlsFragmentSize: normalizeRange(
         json['tlsFragmentSize']?.toString(),

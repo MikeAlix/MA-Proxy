@@ -68,7 +68,10 @@ String buildHiddifySettingsJson(AppSettings app) {
     'independent-dns-cache': true,
     'enable-fake-dns': false,
     'connection-test-url': app.normalizedTestUrl,
-    'connection-test-urls': [app.normalizedTestUrl],
+    // Leave connection-test-urls unset: Hiddify-core then appends its own
+    // fallbacks (Apple captive, Cloudflare, Google) after the selected URL.
+    // A single ya.ru target could be blocked for a foreign exit and make a
+    // healthy node look dead.
     'url-test-interval': urlTestIntervalSeconds(app, android: android),
     'enable-tun': true,
     'enable-tun-service': false,

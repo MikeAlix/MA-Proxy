@@ -372,8 +372,8 @@ class L {
   String get diagnosticsMobileActive => _t('активен', 'active');
   String get diagnosticsMobileInactive => _t('выключен', 'off');
   String get diagnosticsSpeedSource => _t(
-    'Скорость: speed.cloudflare.com · URL-проверка: российский адрес',
-    'Speed: speed.cloudflare.com · URL check: Russian address',
+    'Скорость: speed.cloudflare.com · URL-проверка: выбранный адрес',
+    'Speed: speed.cloudflare.com · URL check: selected address',
   );
   String get settingsAbout => _t('О программе', 'About');
   String get aboutVersion => _t(

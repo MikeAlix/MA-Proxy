@@ -28,11 +28,12 @@ void main() {
     expect(json, contains('.рф'));
     expect(json, contains('.xn--p1ai'));
     expect(json, contains('"default-proxy":"lowest"'));
-    expect(json, contains('"connection-test-url":"https://ya.ru/robots.txt"'));
     expect(
       json,
-      contains('"connection-test-urls":["https://ya.ru/robots.txt"]'),
+      contains('"connection-test-url":"https://www.google.com/generate_204"'),
     );
+    // Leave connection-test-urls unset so Hiddify-core adds its fallbacks.
+    expect(json, isNot(contains('connection-test-urls')));
     expect(json, contains('"tls-tricks"'));
     expect(json, contains('"enable-fragment":true'));
     expect(urlTestIntervalSeconds(settings, android: false), 300);
@@ -59,6 +60,29 @@ void main() {
       'google',
     );
     expect(AppSettings.fromJson({'dnsPreset': 'quad9'}).dnsPreset, 'quad9');
+  });
+
+  test('test URL defaults to Google and legacy ya.ru migrates once', () {
+    expect(AppSettings().russianTestUrl, 'https://www.google.com/generate_204');
+    expect(
+      AppSettings.fromJson({
+        'russianTestUrl': 'https://ya.ru/robots.txt',
+      }).russianTestUrl,
+      'https://www.google.com/generate_204',
+    );
+    expect(
+      AppSettings.fromJson({
+        'russianTestUrl': 'https://ya.ru/robots.txt',
+        'russianTestUrlExplicit': true,
+      }).russianTestUrl,
+      'https://ya.ru/robots.txt',
+    );
+    expect(
+      AppSettings.fromJson({
+        'russianTestUrl': 'https://example.ru/check',
+      }).russianTestUrl,
+      'https://example.ru/check',
+    );
   });
 
   test('protocol rotation defaults to 12 hours and round-trips', () {

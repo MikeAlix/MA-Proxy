@@ -2106,6 +2106,7 @@ class AppController extends ChangeNotifier {
     }
     if (settings.russianTestUrl == trimmed) return;
     settings.russianTestUrl = trimmed;
+    settings.russianTestUrlExplicit = true;
     await _settingsChanged(reconnect: true);
   }
 
