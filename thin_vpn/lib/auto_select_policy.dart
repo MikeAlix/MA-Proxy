@@ -20,6 +20,15 @@ const Set<String> udpOnlyProtocols = {
 /// A later quality-score change must beat the current node by this factor.
 const double autoBestSpeedImprovement = 1.15;
 
+/// SSH is a reserve protocol: it is only considered in auto mode when no
+/// ordinary node works, or when every working ordinary node is measurably
+/// slow. 512 KiB/s is roughly 4 Mbit/s.
+const int autoBestSshSlowSpeedBytesPerSec = 512 * 1024;
+
+/// A slow ordinary pool is only abandoned for SSH when SSH is at least this
+/// much faster (measured, not by ping).
+const double autoBestSshTakeoverFactor = 1.5;
+
 /// Neutral speed assumption for a reachable node that has not produced a
 /// speed result yet (half of the best measured speed). This keeps an
 /// unmeasured low-ping node from being silently excluded just because the
@@ -114,6 +123,8 @@ AutoBestCandidate? fastestAutoCandidate({
   required Set<String> nodeTags,
   Map<String, int> downloadSpeeds = const {},
   Set<String> udpOnlyTags = const {},
+  Set<String> sshTags = const {},
+  String? currentTag,
   bool mobileProfile = false,
   bool useQuality = false,
 }) {
@@ -127,25 +138,85 @@ AutoBestCandidate? fastestAutoCandidate({
   );
   if (candidates.isEmpty) return null;
 
-  if (useQuality && candidates.any((c) => c.measuredSpeed)) {
-    candidates.sort((a, b) {
+  // SSH does not compete with working ordinary protocols. Keep SSH out of
+  // the pool while any ordinary node works, unless every working ordinary
+  // node has a measured slow speed and SSH is clearly faster. If SSH is
+  // already selected, keep it while ordinary nodes stay unmeasured/slow so a
+  // temporary speed fluctuation does not bounce the connection back and forth.
+  final ssh = candidates.where((c) => sshTags.contains(c.tag)).toList();
+  final ordinary = candidates.where((c) => !sshTags.contains(c.tag)).toList();
+  final currentIsSsh = currentTag != null && sshTags.contains(currentTag);
+  final currentHealthySsh =
+      currentIsSsh && ssh.any((c) => c.tag == currentTag);
+  var pool = candidates;
+  var preferFastestMeasuredSsh = false;
+  if (ssh.isNotEmpty && ordinary.isNotEmpty) {
+    final measuredOrdinary =
+        ordinary.where((c) => c.measuredSpeed).toList();
+    final measuredSsh = ssh.where((c) => c.measuredSpeed).toList();
+    if (measuredOrdinary.isEmpty) {
+      // The ordinary node works (URL test passed) but its speed is not known
+      // yet. Do not declare it slow; keep an existing SSH fallback for now.
+      pool = currentHealthySsh ? ssh : ordinary;
+    } else {
+      final bestOrdinarySpeed = measuredOrdinary
+          .map((c) => c.speed)
+          .reduce(math.max);
+      if (bestOrdinarySpeed >= autoBestSshSlowSpeedBytesPerSec) {
+        // Ordinary protocols are healthy enough: SSH is excluded entirely.
+        pool = ordinary;
+      } else if (currentHealthySsh) {
+        // Stay on SSH while ordinary nodes remain slow; return to ordinary
+        // only once their measured speed recovers above the threshold.
+        pool = ssh;
+      } else {
+        final fastestSshSpeed = measuredSsh.isEmpty
+            ? 0
+            : measuredSsh.map((c) => c.speed).reduce(math.max);
+        if (measuredSsh.isNotEmpty &&
+            fastestSshSpeed >=
+                bestOrdinarySpeed * autoBestSshTakeoverFactor) {
+          pool = measuredSsh;
+          preferFastestMeasuredSsh = true;
+        } else {
+          pool = ordinary;
+        }
+      }
+    }
+  }
+  if (pool.isEmpty) pool = candidates;
+
+  if (preferFastestMeasuredSsh) {
+    // SSH ping is a poor quality signal; pick the fastest measured SSH node.
+    pool.sort((a, b) {
+      final bySpeed = b.speed.compareTo(a.speed);
+      if (bySpeed != 0) return bySpeed;
+      final byDelay = a.delay.compareTo(b.delay);
+      if (byDelay != 0) return byDelay;
+      return a.tag.compareTo(b.tag);
+    });
+    return pool.first;
+  }
+
+  if (useQuality && pool.any((c) => c.measuredSpeed)) {
+    pool.sort((a, b) {
       final byScore = b.score.compareTo(a.score);
       if (byScore != 0) return byScore;
       final byDelay = a.delay.compareTo(b.delay);
       if (byDelay != 0) return byDelay;
       return a.tag.compareTo(b.tag);
     });
-    return candidates.first;
+    return pool.first;
   }
 
-  candidates.sort((a, b) {
+  pool.sort((a, b) {
     final byDelay = a.delay.compareTo(b.delay);
     if (byDelay != 0) return byDelay;
     final bySpeed = b.speed.compareTo(a.speed);
     if (bySpeed != 0) return bySpeed;
     return a.tag.compareTo(b.tag);
   });
-  return candidates.first;
+  return pool.first;
 }
 
 /// Returns the current candidate record for [tag], or null when it is no
@@ -157,6 +228,7 @@ AutoBestCandidate? autoCandidateForTag({
   required Set<String> nodeTags,
   Map<String, int> downloadSpeeds = const {},
   Set<String> udpOnlyTags = const {},
+  Set<String> sshTags = const {},
   bool mobileProfile = false,
   bool useQuality = false,
 }) {
@@ -217,10 +289,17 @@ bool shouldSwitchAutoCandidate({
   required AutoBestCandidate? current,
   required AutoBestCandidate best,
   required bool useQuality,
+  Set<String> sshTags = const {},
   bool force = false,
 }) {
   if (current == null) return true;
   if (current.tag == best.tag) return false;
+  final currentIsSsh = sshTags.contains(current.tag);
+  final bestIsSsh = sshTags.contains(best.tag);
+  // Reserve transitions are decided by fastestAutoCandidate (ordinary nodes
+  // unavailable/slow, or SSH fallback no longer needed). Do not let a reserve
+  // node's misleading low ping keep it selected against a working ordinary node.
+  if (currentIsSsh != bestIsSsh) return true;
   if (useQuality && (best.measuredSpeed || current.measuredSpeed)) {
     if (force) return best.score > current.score;
     return best.score > current.score * autoBestSpeedImprovement;

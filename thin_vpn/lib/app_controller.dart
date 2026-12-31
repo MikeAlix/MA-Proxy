@@ -441,6 +441,10 @@ class AppController extends ChangeNotifier {
       if (udpOnlyProtocols.contains(node.type.toLowerCase())) node.internalTag,
   };
   Set<String> _autoEligibleTags() => _nodeByTag.keys.toSet();
+  Set<String> get _sshNodeTags => {
+    for (final node in nodes)
+      if (node.type.toLowerCase() == 'ssh') node.internalTag,
+  };
 
   VpnNode? get automaticBestNode => _nodeByTag[_autoBestTag()];
   VpnNode? get manualNode => _nodeByTag[manualNodeTag];
@@ -1208,6 +1212,7 @@ class AppController extends ChangeNotifier {
     final lowest = _autoGroup;
     final nodeTags = _autoEligibleTags();
     final udpOnlyTags = _udpOnlyNodeTags;
+    final sshTags = _sshNodeTags;
     final mobile = mobileProfileActive;
     const useQuality = true;
     final forceBest =
@@ -1218,6 +1223,8 @@ class AppController extends ChangeNotifier {
       nodeTags: nodeTags,
       downloadSpeeds: _downloadSpeeds,
       udpOnlyTags: udpOnlyTags,
+      sshTags: sshTags,
+      currentTag: _autoSelectedTag,
       mobileProfile: mobile,
       useQuality: useQuality,
     );
@@ -1229,6 +1236,7 @@ class AppController extends ChangeNotifier {
       nodeTags: nodeTags,
       downloadSpeeds: _downloadSpeeds,
       udpOnlyTags: udpOnlyTags,
+      sshTags: sshTags,
       mobileProfile: mobile,
       useQuality: useQuality,
     );
@@ -1236,6 +1244,7 @@ class AppController extends ChangeNotifier {
       current: current,
       best: best,
       useQuality: useQuality,
+      sshTags: sshTags,
       force: forceBest,
     )) {
       return;
