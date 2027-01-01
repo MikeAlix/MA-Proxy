@@ -375,19 +375,28 @@ class HiddifyDesktopCore implements CoreBackend {
     late StreamController<CoreAutoGroup> controller;
     StreamSubscription<OutboundGroupList>? groupsSub;
     StreamSubscription<OutboundGroupList>? mainSub;
-    final latest = <String, OutboundGroup>{};
+    // `outboundsInfo` is the full list (all members of every group);
+    // `mainOutboundsInfo` is an optimisation that carries only the selected
+    // member.  They share the same group tags, so a naive map merge lets a
+    // main-list update replace the full `lowest` group with a one-item group.
+    // Auto-best then compares only the current node (looks like "ping only")
+    // and can bounce as the two streams alternate.  Keep them separate and
+    // always prefer the full snapshot for a tag.
+    final full = <String, OutboundGroup>{};
+    final main = <String, OutboundGroup>{};
     var ended = 0;
     var cancelled = false;
 
-    void emit(OutboundGroupList list) {
+    void emit(OutboundGroupList list, {required bool isFull}) {
       if (cancelled) return;
       for (final group in list.items) {
-        latest[group.tag] = group;
+        (isFull ? full : main)[group.tag] = group;
       }
-      if (latest.containsKey('lowest') ||
-          latest.containsKey('balance') ||
-          latest.containsKey('select')) {
-        controller.add(hiddifyAutoGroup(latest.values));
+      final merged = <String, OutboundGroup>{...main, ...full};
+      if (merged.containsKey('lowest') ||
+          merged.containsKey('balance') ||
+          merged.containsKey('select')) {
+        controller.add(hiddifyAutoGroup(merged.values));
       }
     }
 
@@ -402,12 +411,12 @@ class HiddifyDesktopCore implements CoreBackend {
           await client;
           if (cancelled) return;
           groupsSub = _watchGroups().listen(
-            emit,
+            (list) => emit(list, isFull: true),
             onError: controller.addError,
             onDone: onDone,
           );
           mainSub = _watchMainGroups().listen(
-            emit,
+            (list) => emit(list, isFull: false),
             onError: controller.addError,
             onDone: onDone,
           );
