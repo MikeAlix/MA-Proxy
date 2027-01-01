@@ -183,7 +183,11 @@ class AppController extends ChangeNotifier {
   String? _autoSelectedTag;
   bool _autoSelectInFlight = false;
   final Map<String, int> _downloadSpeeds = {};
+  final Map<String, DateTime> _downloadSpeedAt = {};
+  final Set<String> _speedTestInFlight = {};
   Timer? _qualityTimer;
+  Timer? _qualityProbeUiTimer;
+  bool qualityProbeRunning = false;
   DateTime? _lastQualityRoundAt;
   DateTime? _qualityWaitStartedAt;
   Timer? _subscriptionRecheckTimer;
@@ -387,6 +391,8 @@ class AppController extends ChangeNotifier {
     // A speed measured on the previous network is not evidence for the new
     // one. URL tests also need to run immediately after a handover.
     _downloadSpeeds.clear();
+    _downloadSpeedAt.clear();
+    _speedTestInFlight.clear();
     _lastQualityRoundAt = null;
     notifyListeners();
     if (status != VpnStatus.connected) return;
@@ -479,7 +485,13 @@ class AppController extends ChangeNotifier {
       Platform.isAndroid && _networkType == 'cellular';
   bool get mobileProfileActive =>
       Platform.isAndroid && settings.mobileProfile && isCellularNetwork;
-  int? downloadSpeedFor(String tag) => _downloadSpeeds[tag];
+  int? downloadSpeedFor(String tag) {
+    final at = _downloadSpeedAt[tag];
+    if (at == null || DateTime.now().difference(at) > _speedFreshness) {
+      return null;
+    }
+    return _downloadSpeeds[tag];
+  }
   DateTime? get lastQualityRoundAt => _lastQualityRoundAt;
   Set<String> get _udpOnlyNodeTags => {
     for (final node in nodes)
@@ -1265,6 +1277,8 @@ class AppController extends ChangeNotifier {
     _qualityTimer?.cancel();
     _qualityTimer = null;
     _downloadSpeeds.clear();
+    _downloadSpeedAt.clear();
+    _speedTestInFlight.clear();
     _lastQualityRoundAt = null;
     unawaited(_autoGroupSub?.cancel());
     unawaited(_systemSub?.cancel());
@@ -1286,11 +1300,22 @@ class AppController extends ChangeNotifier {
       }
       // Real transfer results are fresh only while not cached from an earlier
       // run and not still queued/running.
-      if (!item.downloadTesting && !item.downloadQueued) {
+      if (item.downloadTesting || item.downloadQueued) {
+        _speedTestInFlight.add(tag);
+      } else {
         if (!item.downloadSpeedCached && item.downloadSpeed > 0) {
+          final previous = _downloadSpeeds[tag];
           _downloadSpeeds[tag] = item.downloadSpeed;
+          final wasTesting = _speedTestInFlight.remove(tag);
+          if (previous != item.downloadSpeed ||
+              wasTesting ||
+              !_downloadSpeedAt.containsKey(tag)) {
+            _downloadSpeedAt[tag] = DateTime.now();
+          }
         } else {
           _downloadSpeeds.remove(tag);
+          _downloadSpeedAt.remove(tag);
+          _speedTestInFlight.remove(tag);
         }
       }
     }
@@ -1307,6 +1332,9 @@ class AppController extends ChangeNotifier {
     _qualityTimer?.cancel();
     _qualityTimer = null;
     _qualityWaitStartedAt = null;
+    _qualityProbeUiTimer?.cancel();
+    _qualityProbeUiTimer = null;
+    qualityProbeRunning = false;
     _subscriptionRecheckTimer?.cancel();
     _subscriptionRecheckTimer = null;
     _forceBestRecheckUntil = null;
@@ -1347,6 +1375,7 @@ class AppController extends ChangeNotifier {
         _recovering) {
       return;
     }
+    _pruneStaleSpeeds();
     if (await _maybeRotateProtocol()) return;
     final lowest = _autoGroup;
     final nodeTags = _autoEligibleTags();
@@ -1427,6 +1456,7 @@ class AppController extends ChangeNotifier {
         settings.protocolRotationHours <= 0) {
       return false;
     }
+    _pruneStaleSpeeds();
     final currentTag = _autoSelectedTag;
     final currentNode = currentTag == null ? null : _nodeByTag[currentTag];
     if (currentNode == null) return false;
@@ -1527,13 +1557,45 @@ class AppController extends ChangeNotifier {
       ? const Duration(minutes: 5)
       : const Duration(minutes: 15);
 
+  Duration get _speedFreshness => mobileProfileActive
+      ? const Duration(minutes: 10)
+      : const Duration(minutes: 30);
+
+  void _pruneStaleSpeeds() {
+    final cutoff = DateTime.now().subtract(_speedFreshness);
+    final stale = [
+      for (final entry in _downloadSpeedAt.entries)
+        if (entry.value.isBefore(cutoff)) entry.key,
+    ];
+    for (final tag in stale) {
+      _downloadSpeeds.remove(tag);
+      _downloadSpeedAt.remove(tag);
+      _speedTestInFlight.remove(tag);
+    }
+  }
+
+  void _beginQualityProbeUi() {
+    _qualityProbeUiTimer?.cancel();
+    qualityProbeRunning = true;
+    _qualityProbeUiTimer = Timer(const Duration(seconds: 15), () {
+      _qualityProbeUiTimer = null;
+      qualityProbeRunning = false;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
   /// Runs Hiddify's real download SpeedTest for all URL-tested candidates.
   /// URL tests stay cheap and frequent (60 s on Android); the transfer probe is
   /// heavier, so a round is throttled and capped at twelve nodes plus the
   /// current one. The round waits for URL results for all selectable nodes
   /// (up to 30 s) so a single early responder cannot become the only measured
   /// node.
-  void _scheduleQualityRound({Duration? delay, bool allowManual = false}) {
+  void _scheduleQualityRound({
+    Duration? delay,
+    bool allowManual = false,
+    bool immediate = false,
+  }) {
     _qualityTimer?.cancel();
     _qualityTimer = null;
     if (status != VpnStatus.connected) {
@@ -1544,11 +1606,16 @@ class AppController extends ChangeNotifier {
     }
     _qualityTimer = Timer(delay ?? _qualityRoundInterval, () {
       _qualityTimer = null;
-      unawaited(_startQualityRound(allowManual: allowManual));
+      unawaited(
+        _startQualityRound(allowManual: allowManual, immediate: immediate),
+      );
     });
   }
 
-  Future<void> _startQualityRound({bool allowManual = false}) async {
+  Future<void> _startQualityRound({
+    bool allowManual = false,
+    bool immediate = false,
+  }) async {
     if (status != VpnStatus.connected) {
       return;
     }
@@ -1558,8 +1625,11 @@ class AppController extends ChangeNotifier {
     final lowest = _autoGroup;
     if (lowest == null) {
       _scheduleQualityRound(
-        delay: const Duration(seconds: 3),
+        delay: immediate
+            ? const Duration(milliseconds: 500)
+            : const Duration(seconds: 3),
         allowManual: allowManual,
+        immediate: immediate,
       );
       return;
     }
@@ -1582,23 +1652,30 @@ class AppController extends ChangeNotifier {
     // measured candidate and auto-best stayed on it. Wait until URL-test delays
     // exist for every selectable node (at most 30 s), then test the whole set.
     final now = DateTime.now();
+    final current = _autoSelectedTag;
+    final hasCurrent =
+        current != null && _nodeByTag.containsKey(current);
     final allHaveDelays =
         selectable.isNotEmpty && items.length >= selectable.length;
-    if (!allHaveDelays) {
+    if (!immediate && !allHaveDelays) {
       _qualityWaitStartedAt ??= now;
       if (now.difference(_qualityWaitStartedAt!) <
           const Duration(seconds: 30)) {
         _scheduleQualityRound(
           delay: const Duration(seconds: 2),
           allowManual: allowManual,
+          immediate: immediate,
         );
         return;
       }
     }
-    if (items.isEmpty) {
+    if (items.isEmpty && !(immediate && hasCurrent)) {
       _scheduleQualityRound(
-        delay: const Duration(seconds: 3),
+        delay: immediate
+            ? const Duration(seconds: 1)
+            : const Duration(seconds: 3),
         allowManual: allowManual,
+        immediate: immediate,
       );
       return;
     }
@@ -1608,7 +1685,6 @@ class AppController extends ChangeNotifier {
       if (tags.length >= 12) break;
       if (!tags.contains(item.tag)) tags.add(item.tag);
     }
-    final current = _autoSelectedTag;
     if (current != null &&
         _nodeByTag.containsKey(current) &&
         !tags.contains(current)) {
@@ -1616,8 +1692,11 @@ class AppController extends ChangeNotifier {
     }
     if (tags.isEmpty) {
       _scheduleQualityRound(
-        delay: const Duration(seconds: 3),
+        delay: immediate
+            ? const Duration(seconds: 1)
+            : const Duration(seconds: 3),
         allowManual: allowManual,
+        immediate: immediate,
       );
       return;
     }
@@ -1736,27 +1815,31 @@ class AppController extends ChangeNotifier {
   /// fresh real-transfer probe for auto-best candidates.
   Future<void> refreshQualityNow({bool forceBest = false}) async {
     if (status != VpnStatus.connected || nodes.isEmpty) return;
+    if (qualityProbeRunning) return;
     if (forceBest) {
       _forceBestRecheckUntil = DateTime.now().add(const Duration(seconds: 90));
     }
+    _beginQualityProbeUi();
     final tags = [for (final node in nodes) node.internalTag];
-    try {
-      await engine.requestUrlTest(tags);
-    } catch (_) {
-      // Diagnostics is best-effort; the regular interval will retry.
-    }
+    // Fire the URL test in the background.  Diagnostics shows progress and
+    // starts download probes for nodes that already have a known delay instead
+    // of blocking the dialog for the URL-test RPC + the 30 s all-nodes gate.
+    unawaited(
+      engine.requestUrlTest(tags).catchError((Object _) {
+        // Diagnostics is best-effort; the regular interval will retry.
+      }),
+    );
     final auto = settings.autoSelect && autoMode;
     if (auto) {
       _scheduleAutoBestSelection(delay: const Duration(seconds: 1));
-      _scheduleQualityRound(delay: const Duration(seconds: 2));
-    } else {
-      // Diagnostics must be able to measure speed even when the user chose a
-      // concrete node. Auto-best is not affected by this manual probe round.
-      _scheduleQualityRound(
-        delay: const Duration(seconds: 2),
-        allowManual: true,
-      );
     }
+    // Diagnostics must be able to measure speed even when the user chose a
+    // concrete node. Auto-best is not affected by this manual probe round.
+    _scheduleQualityRound(
+      delay: const Duration(milliseconds: 250),
+      allowManual: !auto,
+      immediate: true,
+    );
     notifyListeners();
   }
 

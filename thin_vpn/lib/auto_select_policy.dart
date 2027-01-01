@@ -178,8 +178,10 @@ AutoBestCandidate? fastestAutoCandidate({
     final measuredSsh = ssh.where((c) => c.measuredSpeed).toList();
     if (measuredOrdinary.isEmpty) {
       // The ordinary node works (URL test passed) but its speed is not known
-      // yet. Do not declare it slow; keep an existing SSH fallback for now.
-      pool = currentHealthySsh ? ssh : ordinary;
+      // yet. Do not keep SSH on missing data: a healthy ping is enough to
+      // return to the ordinary pool. SSH may come back only after the ordinary
+      // pool is measured slow (or when it has no working node at all).
+      pool = ordinary;
     } else {
       final bestOrdinarySpeed = measuredOrdinary
           .map((c) => c.speed)

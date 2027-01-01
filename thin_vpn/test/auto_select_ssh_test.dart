@@ -55,6 +55,18 @@ void main() {
     expect(best?.tag, 'normal');
   });
 
+  test('existing SSH returns to ordinary when ordinary speed is unknown', () {
+    final best = fastestAutoCandidate(
+      group: group(),
+      nodeTags: nodeTags,
+      downloadSpeeds: {'ssh': 5000000},
+      sshTags: sshTags,
+      currentTag: 'ssh',
+      useQuality: true,
+    );
+    expect(best?.tag, 'normal');
+  });
+
   test('SSH fallback works when ordinary nodes are slow and SSH is faster', () {
     final best = fastestAutoCandidate(
       group: group(normalDelay: 80, sshDelay: 500),

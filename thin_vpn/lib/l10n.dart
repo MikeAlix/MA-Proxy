@@ -365,6 +365,7 @@ class L {
   String get diagnosticsUpdated => _t('Обновлена', 'Updated');
   String get diagnosticsRetry => _t('Повтор обновления', 'Retry update');
   String get diagnosticsRefresh => _t('Проверить сейчас', 'Check now');
+  String get diagnosticsChecking => _t('Проверяю…', 'Checking…');
   String get diagnosticsQualityOn =>
       _t('Среднее по скорости и пингу', 'Balanced speed and ping');
   String get diagnosticsManualMode =>

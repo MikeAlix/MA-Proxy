@@ -2534,7 +2534,11 @@ class _DiagnosticsDialog extends StatelessWidget {
                             _row(
                               context,
                               l.diagnosticsLastQuality,
-                              _formatClock(controller.lastQualityRoundAt),
+                              controller.qualityProbeRunning
+                                  ? l.diagnosticsChecking
+                                  : _formatClock(
+                                      controller.lastQualityRoundAt,
+                                    ),
                             ),
                             if (lastSub != null)
                               _row(
@@ -2646,8 +2650,12 @@ class _DiagnosticsDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 SoftButton(
-                  label: l.diagnosticsRefresh,
-                  icon: Icons.refresh_rounded,
+                  label: controller.qualityProbeRunning
+                      ? l.diagnosticsChecking
+                      : l.diagnosticsRefresh,
+                  icon: controller.qualityProbeRunning
+                      ? Icons.hourglass_top_rounded
+                      : Icons.refresh_rounded,
                   onPressed: controller.status == VpnStatus.connected
                       ? () => unawaited(controller.refreshQualityNow())
                       : null,
