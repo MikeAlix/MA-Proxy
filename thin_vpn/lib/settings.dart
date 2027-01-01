@@ -32,7 +32,7 @@ String normalizeRange(String? value, String fallback, {required int max}) {
 
 class AppSettings {
   AppSettings({
-    this.dnsPreset = 'cloudflare',
+    this.dnsPreset = 'google',
     this.dnsPresetExplicit = false,
     this.customDns = '',
     this.themeMode = 'system',
@@ -171,7 +171,10 @@ class AppSettings {
     return kDnsPresets
         .firstWhere(
           (preset) => preset.id == dnsPreset,
-          orElse: () => kDnsPresets.first,
+          orElse: () => kDnsPresets.firstWhere(
+            (preset) => preset.id == 'google',
+            orElse: () => kDnsPresets.first,
+          ),
         )
         .address;
   }
@@ -208,14 +211,15 @@ class AppSettings {
     'perAppPackages': perAppPackages,
   };
 
-  /// Cloudflare DoH is the new default. Older settings saved the previous
-  /// default ("google") without an explicit-choice marker; migrate that once.
-  /// A later explicit choice of Google sets dnsPresetExplicit and is preserved.
+  /// Google DNS is the default (Cloudflare DoH is unreliable on some Russian
+  /// networks). Older settings saved the previous default ("cloudflare")
+  /// without an explicit-choice marker; migrate that once. A later explicit
+  /// choice of Cloudflare sets dnsPresetExplicit and is preserved.
   static String _migrateDnsPreset(Map<String, dynamic> json) {
     final raw = json['dnsPreset']?.toString();
-    if (raw == null || raw.isEmpty) return 'cloudflare';
-    if (raw == 'google' && json['dnsPresetExplicit'] != true) {
-      return 'cloudflare';
+    if (raw == null || raw.isEmpty) return 'google';
+    if (raw == 'cloudflare' && json['dnsPresetExplicit'] != true) {
+      return 'google';
     }
     return raw;
   }

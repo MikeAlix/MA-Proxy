@@ -20,25 +20,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final PageController _pageController = PageController();
   int _index = 0;
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
 
   void _goTo(int index) {
     if (index == _index) return;
     setState(() => _index = index);
-    if (_pageController.hasClients) {
-      _pageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
-    }
   }
 
   @override
@@ -66,12 +52,11 @@ class _AppShellState extends State<AppShell> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 720;
-                final pageView = PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onPageChanged: (index) {
-                    if (index != _index && mounted) setState(() => _index = index);
-                  },
+                // The selected tab and the visible page share one index. A
+                // PageController animation could leave them out of sync if a
+                // tap arrived mid-animation; IndexedStack keeps them aligned.
+                final pageView = IndexedStack(
+                  index: _index,
                   children: pages,
                 );
                 if (wide) {

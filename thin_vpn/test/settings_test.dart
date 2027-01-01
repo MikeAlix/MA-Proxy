@@ -44,20 +44,20 @@ void main() {
     );
   });
 
-  test('DNS defaults to Cloudflare DoH and old default migrates once', () {
+  test('DNS defaults to Google and old Cloudflare default migrates once', () {
     final defaults = AppSettings();
-    expect(defaults.dnsPreset, 'cloudflare');
-    expect(defaults.remoteDnsAddress, 'https://1.1.1.1/dns-query');
+    expect(defaults.dnsPreset, 'google');
+    expect(defaults.remoteDnsAddress, 'tcp://8.8.8.8');
     expect(
-      AppSettings.fromJson({'dnsPreset': 'google'}).dnsPreset,
-      'cloudflare',
+      AppSettings.fromJson({'dnsPreset': 'cloudflare'}).dnsPreset,
+      'google',
     );
     expect(
       AppSettings.fromJson({
-        'dnsPreset': 'google',
+        'dnsPreset': 'cloudflare',
         'dnsPresetExplicit': true,
       }).dnsPreset,
-      'google',
+      'cloudflare',
     );
     expect(AppSettings.fromJson({'dnsPreset': 'quad9'}).dnsPreset, 'quad9');
   });

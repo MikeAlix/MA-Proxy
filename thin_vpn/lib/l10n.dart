@@ -201,13 +201,13 @@ class L {
     switch (id) {
       case 'cloudflare':
         return _t(
-          'DoH, шифрованный, без фильтрации — рекомендуется; при недоступности используется следующий DNS',
-          'DoH, encrypted, no filtering — recommended; falls back to the next DNS if unavailable',
+          'DoH, шифрованный, без фильтрации; при недоступности используется следующий DNS',
+          'DoH, encrypted, no filtering; falls back to the next DNS if unavailable',
         );
       case 'google':
         return _t(
-          'DNS over TCP, простой и максимально совместимый',
-          'DNS over TCP, simple and most compatible',
+          'DNS over TCP, простой и совместимый — рекомендуется',
+          'DNS over TCP, simple and compatible — recommended',
         );
       case 'quad9':
         return _t(
