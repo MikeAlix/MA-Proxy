@@ -91,11 +91,18 @@ void main() {
     final restored = AppSettings.fromJson({
       'protocolRotationHours': 24,
       'protocolRotationLast': 'hysteria2',
+      'protocolRotationPreferenceValid': true,
       'lastProtocolRotationAt': 123456,
     });
     expect(restored.protocolRotationHours, 24);
     expect(restored.protocolRotationLast, 'hysteria2');
+    expect(restored.protocolRotationPreferenceValid, isTrue);
     expect(restored.lastProtocolRotationAt, 123456);
+    final legacy = AppSettings.fromJson({
+      'protocolRotationLast': 'hysteria2',
+    });
+    expect(legacy.protocolRotationLast, '');
+    expect(legacy.protocolRotationPreferenceValid, isFalse);
     expect(AppSettings.fromJson({'protocolRotationHours': 0}).protocolRotationHours, 0);
   });
 
@@ -703,8 +710,8 @@ void main() {
           ),
           isTrue,
         );
-        // A subscription re-check may bypass the 15% margin, but never replaces
-        // a node with itself or with a lower-scoring candidate.
+        // A subscription re-check no longer bypasses the 15% margin: a tiny
+        // improvement must not make auto-best flip every group update.
         final slightlyBetter = (
           tag: 'best',
           delay: 50,
@@ -726,7 +733,7 @@ void main() {
             useQuality: true,
             force: true,
           ),
-          isTrue,
+          isFalse,
         );
         expect(
           shouldSwitchAutoCandidate(
@@ -744,7 +751,7 @@ void main() {
             useQuality: false,
             force: true,
           ),
-          isTrue,
+          isFalse,
         );
         expect(
           shouldSwitchAutoCandidate(

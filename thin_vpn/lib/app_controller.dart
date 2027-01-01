@@ -154,6 +154,7 @@ class AppController extends ChangeNotifier {
   bool _healthCheckRunning = false;
   bool _nodeHealthProbeRunning = false;
   DateTime? _lastNodeHealthProbeAt;
+  DateTime? _lastAutoSwitchAt;
   bool _recovering = false;
   bool _recoveryScheduled = false;
   CoreTrafficInfo? _latestSystemInfo;
@@ -1289,6 +1290,7 @@ class AppController extends ChangeNotifier {
 
   void _onAutoGroup(CoreAutoGroup group) {
     _autoGroup = group;
+    var gotFreshSpeed = false;
     for (final item in group.items) {
       final tag = item.tag;
       if (tag.isEmpty) continue;
@@ -1311,6 +1313,7 @@ class AppController extends ChangeNotifier {
               wasTesting ||
               !_downloadSpeedAt.containsKey(tag)) {
             _downloadSpeedAt[tag] = DateTime.now();
+            gotFreshSpeed = true;
           }
         } else {
           _downloadSpeeds.remove(tag);
@@ -1319,6 +1322,7 @@ class AppController extends ChangeNotifier {
         }
       }
     }
+    if (gotFreshSpeed) _finishQualityProbeUi();
     if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
       _scheduleAutoBestSelection();
     }
@@ -1339,6 +1343,7 @@ class AppController extends ChangeNotifier {
     _subscriptionRecheckTimer = null;
     _forceBestRecheckUntil = null;
     _lastNodeHealthProbeAt = null;
+    _lastAutoSwitchAt = null;
   }
 
   /// Coalesce the burst of URL-test group updates into one selection pass.
@@ -1409,6 +1414,15 @@ class AppController extends ChangeNotifier {
       mobileProfile: mobile,
       useQuality: useQuality,
     );
+    final lastSwitch = _lastAutoSwitchAt;
+    if (current != null &&
+        lastSwitch != null &&
+        DateTime.now().difference(lastSwitch) < const Duration(seconds: 8)) {
+      // Never churn the active tunnel faster than this, even if URL-test or
+      // speed values arrive several times per second. A dead current node
+      // (current == null) is still replaced immediately.
+      return;
+    }
     if (!shouldSwitchAutoCandidate(
       current: current,
       best: best,
@@ -1423,6 +1437,7 @@ class AppController extends ChangeNotifier {
       await engine.selectNode(best.tag);
       if (settings.autoSelect && autoMode && status == VpnStatus.connected) {
         _autoSelectedTag = best.tag;
+        _lastAutoSwitchAt = DateTime.now();
         notifyListeners();
       }
     } catch (_) {
@@ -1435,7 +1450,9 @@ class AppController extends ChangeNotifier {
 
   Set<String> _rotationPreferredTags() {
     final protocol = settings.protocolRotationLast.trim().toLowerCase();
-    if (settings.protocolRotationHours <= 0 || protocol.isEmpty) {
+    if (settings.protocolRotationHours <= 0 ||
+        !settings.protocolRotationPreferenceValid ||
+        protocol.isEmpty) {
       return const {};
     }
     return {
@@ -1465,7 +1482,10 @@ class AppController extends ChangeNotifier {
     final last = settings.lastProtocolRotationAt;
     if (last == null) {
       settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
-      settings.protocolRotationLast = currentProtocol;
+      // Only an actual rotation may narrow auto-best to a protocol. Merely
+      // starting the timer must not lock the current (possibly slow) protocol.
+      settings.protocolRotationLast = '';
+      settings.protocolRotationPreferenceValid = false;
       await _saveSettings();
       return false;
     }
@@ -1501,7 +1521,8 @@ class AppController extends ChangeNotifier {
     final sorted = protocols.toList()..sort();
     if (sorted.length <= 1) {
       settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
-      settings.protocolRotationLast = currentProtocol;
+      settings.protocolRotationLast = '';
+      settings.protocolRotationPreferenceValid = false;
       await _saveSettings();
       return false;
     }
@@ -1541,7 +1562,9 @@ class AppController extends ChangeNotifier {
     try {
       await engine.selectNode(best.tag);
       _autoSelectedTag = best.tag;
+      _lastAutoSwitchAt = DateTime.now();
       settings.protocolRotationLast = nextProtocol;
+      settings.protocolRotationPreferenceValid = true;
       settings.lastProtocolRotationAt = now.millisecondsSinceEpoch;
       await _saveSettings();
       notifyListeners();
@@ -1582,6 +1605,14 @@ class AppController extends ChangeNotifier {
       qualityProbeRunning = false;
       notifyListeners();
     });
+    notifyListeners();
+  }
+
+  void _finishQualityProbeUi() {
+    if (!qualityProbeRunning) return;
+    _qualityProbeUiTimer?.cancel();
+    _qualityProbeUiTimer = null;
+    qualityProbeRunning = false;
     notifyListeners();
   }
 
@@ -2146,12 +2177,11 @@ class AppController extends ChangeNotifier {
     settings.protocolRotationHours = hours;
     if (hours > 0) {
       settings.lastProtocolRotationAt = DateTime.now().millisecondsSinceEpoch;
-      final current = _autoSelectedTag == null
-          ? null
-          : _nodeByTag[_autoSelectedTag!];
-      if (current != null) {
-        settings.protocolRotationLast = current.type.toLowerCase();
-      }
+      settings.protocolRotationLast = '';
+      settings.protocolRotationPreferenceValid = false;
+    } else {
+      settings.protocolRotationLast = '';
+      settings.protocolRotationPreferenceValid = false;
     }
     await _saveSettings();
     notifyListeners();

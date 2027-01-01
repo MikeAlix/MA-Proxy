@@ -332,12 +332,11 @@ bool shouldSwitchAutoCandidate({
   // node's misleading low ping keep it selected against a working ordinary node.
   if (currentIsSsh != bestIsSsh) return true;
   if (useQuality && (best.measuredSpeed || current.measuredSpeed)) {
-    if (force) return best.score > current.score;
+    // Always keep the hysteresis. A post-subscription "force" used to accept
+    // any score increase, which made auto-best flip between near-equal nodes
+    // every time a group update arrived.
     return best.score > current.score * autoBestSpeedImprovement;
   }
-  // A post-subscription re-check uses the absolute best of the current
-  // candidates; normal periodic checks keep the latency hysteresis.
-  if (force) return true;
   return shouldSwitchAutoBest(
     currentTag: current.tag,
     currentDelay: current.delay,
