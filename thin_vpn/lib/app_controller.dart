@@ -195,6 +195,7 @@ class AppController extends ChangeNotifier {
   DateTime? _forceBestRecheckUntil;
   String _networkType = 'other';
   StreamSubscription<Map<String, dynamic>>? _networkEventsSub;
+  Timer? _networkRecheckTimer;
 
   L get _l => L(languageFromCode(settings.language));
 
@@ -397,12 +398,47 @@ class AppController extends ChangeNotifier {
     _lastQualityRoundAt = null;
     notifyListeners();
     if (status != VpnStatus.connected) return;
+    // The handover callback often arrives before the new network is usable.
+    // An immediate URL test then fails for every node and leaves all pings
+    // empty until the next regular interval. Retry after the network settles.
+    _scheduleNetworkRecheck();
+  }
+
+  void _scheduleNetworkRecheck({
+    Duration delay = const Duration(milliseconds: 1200),
+  }) {
+    if (!Platform.isAndroid || status != VpnStatus.connected) return;
+    _networkRecheckTimer?.cancel();
+    _networkRecheckTimer = Timer(delay, () {
+      _networkRecheckTimer = null;
+      unawaited(_runNetworkRecheck(0));
+    });
+  }
+
+  Future<void> _runNetworkRecheck(int attempt) async {
+    if (!Platform.isAndroid || status != VpnStatus.connected) return;
     final tags = [for (final node in nodes) node.internalTag];
-    if (tags.isNotEmpty) {
-      unawaited(engine.requestUrlTest(tags).catchError((Object _) {}));
+    if (tags.isEmpty) return;
+    try {
+      await engine.requestUrlTest(tags);
+    } catch (_) {
+      // The next attempt (or the regular URL test) retries.
     }
-    _scheduleAutoBestSelection(delay: const Duration(milliseconds: 350));
-    _scheduleQualityRound(delay: const Duration(seconds: 2));
+    if (status != VpnStatus.connected) return;
+    if (settings.autoSelect && autoMode) {
+      _scheduleAutoBestSelection(delay: const Duration(milliseconds: 650));
+      _scheduleQualityRound(delay: const Duration(seconds: 3));
+    }
+    if (attempt < 2) {
+      _networkRecheckTimer?.cancel();
+      _networkRecheckTimer = Timer(
+        Duration(seconds: attempt == 0 ? 3 : 6),
+        () {
+          _networkRecheckTimer = null;
+          unawaited(_runNetworkRecheck(attempt + 1));
+        },
+      );
+    }
   }
 
   Future<void> _loadSettings() async {
@@ -804,6 +840,8 @@ class AppController extends ChangeNotifier {
   Future<void> handleAndroidResume() async {
     if (!Platform.isAndroid) return;
     await refreshAndroidPermissions();
+    await refreshAndroidNetworkType();
+    if (status == VpnStatus.connected) _scheduleNetworkRecheck();
     unawaited(_maybeDailyBackgroundCheck());
     if (isBusy || _recovering || _recoveryScheduled) return;
     if (status != VpnStatus.disconnected) return;
@@ -1275,6 +1313,8 @@ class AppController extends ChangeNotifier {
 
   void _cancelRuntimeListeners() {
     _resetAutoSelectionState();
+    _networkRecheckTimer?.cancel();
+    _networkRecheckTimer = null;
     _qualityTimer?.cancel();
     _qualityTimer = null;
     _downloadSpeeds.clear();
