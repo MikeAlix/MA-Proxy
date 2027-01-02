@@ -2499,7 +2499,8 @@ class _DiagnosticsDialog extends StatelessWidget {
                                 l.diagnosticsNoData,
                                 style: const TextStyle(fontSize: 11.5),
                               ),
-                            for (final item in sorted.take(6))
+                            // Show every node; the dialog body scrolls.
+                            for (final item in sorted)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 3,
