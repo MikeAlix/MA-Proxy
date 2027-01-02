@@ -58,7 +58,9 @@ Future<void> runBackgroundSession() async {
     );
     AndroidBridge.events.listen((event) {
       final name = event['event'];
-      if (name == 'vpnStopped' || name == 'coreStopped') {
+      // A core crash is recovered by the controller's own watchdog; ending
+      // the headless session here would disable app-level auto-reconnect.
+      if (name == 'vpnStopped') {
         unawaited(finish());
       }
     });
@@ -71,7 +73,31 @@ Future<void> runBackgroundSession() async {
       return;
     }
     await AndroidBridge.debugLog('connecting headless session...');
-    await c.connect();
+    // After a reboot / app update the network may not be ready yet. Retry a
+    // few times before giving up on the app-level start.
+    for (var attempt = 0; attempt < 8 && !finishing; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(
+          Duration(seconds: attempt < 4 ? 3 : 10),
+        );
+        if (finishing) return;
+      }
+      try {
+        await c.connect();
+        if (c.status == VpnStatus.connected) break;
+      } catch (error) {
+        await AndroidBridge.debugLog(
+          'headless connect attempt ${attempt + 1} failed: $error',
+        );
+      }
+    }
+    if (c.status != VpnStatus.connected && !finishing) {
+      await AndroidBridge.debugLog(
+        'headless connect failed after retries; stopping session',
+      );
+      await finish(stopVpn: true);
+      return;
+    }
     await AndroidBridge.debugLog('headless session connected: ${c.status}');
   } catch (error, stack) {
     final head = stack.toString().split('\n').take(4).join(' | ');

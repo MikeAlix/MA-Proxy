@@ -657,7 +657,9 @@ class _HeroCard extends StatelessWidget {
                     busy: busy,
                     connected: connected,
                     error: isError,
-                    onPressed: busy
+                    // A tap while connecting (including an auto-reconnect
+                    // retry) cancels the attempt; only disconnecting is locked.
+                    onPressed: status == VpnStatus.disconnecting
                         ? null
                         : () => runUiAction(context, controller.toggleConnection),
                   ),

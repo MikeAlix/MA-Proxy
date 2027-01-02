@@ -157,6 +157,11 @@ class AppController extends ChangeNotifier {
   DateTime? _lastAutoSwitchAt;
   bool _recovering = false;
   bool _recoveryScheduled = false;
+  /// True while the app itself should restore a dropped tunnel: set after a
+  /// successful connect, cleared only by an explicit disconnect.  Drives the
+  /// app-level auto-reconnect without relying on Android Always-on VPN.
+  bool _autoReconnect = false;
+  Timer? _reconnectRetryTimer;
   CoreTrafficInfo? _latestSystemInfo;
   int? _snapshotDown;
   int? _snapshotUp;
@@ -196,6 +201,8 @@ class AppController extends ChangeNotifier {
   String _networkType = 'other';
   StreamSubscription<Map<String, dynamic>>? _networkEventsSub;
   Timer? _networkRecheckTimer;
+
+  bool get _isOffline => Platform.isAndroid && _networkType == 'none';
 
   L get _l => L(languageFromCode(settings.language));
 
@@ -397,11 +404,20 @@ class AppController extends ChangeNotifier {
     _speedTestInFlight.clear();
     _lastQualityRoundAt = null;
     notifyListeners();
-    if (status != VpnStatus.connected) return;
-    // The handover callback often arrives before the new network is usable.
-    // An immediate URL test then fails for every node and leaves all pings
-    // empty until the next regular interval. Retry after the network settles.
-    _scheduleNetworkRecheck();
+    if (status == VpnStatus.connected) {
+      // The handover callback often arrives before the new network is usable.
+      // An immediate URL test then fails for every node and leaves all pings
+      // empty until the next regular interval. Retry after the network settles.
+      _scheduleNetworkRecheck();
+      return;
+    }
+    // The tunnel is being restored and a network (Wi-Fi / cellular) just came
+    // back: do not wait for the retry timer, try immediately.
+    if (_autoReconnect && next != 'none' && _reconnectRetryTimer != null) {
+      _reconnectRetryTimer!.cancel();
+      _reconnectRetryTimer = null;
+      _scheduleRecovery(_l.errorCoreLost);
+    }
   }
 
   void _scheduleNetworkRecheck({
@@ -701,6 +717,9 @@ class AppController extends ChangeNotifier {
         throw CoreException(lastError ?? _l.errorConnectFailed);
       }
       status = VpnStatus.connected;
+      _autoReconnect = true;
+      _reconnectRetryTimer?.cancel();
+      _reconnectRetryTimer = null;
       _ensureRuntimeListeners();
       await _applyInitialSelection();
       _startTrafficTimer();
@@ -733,6 +752,11 @@ class AppController extends ChangeNotifier {
   Future<void> disconnect() => _enqueue(_disconnectInternal);
 
   Future<void> _disconnectInternal() async {
+    // An explicit disconnect (button, notification, system revoke) is the only
+    // thing that stops app-level auto-reconnect.
+    _autoReconnect = false;
+    _reconnectRetryTimer?.cancel();
+    _reconnectRetryTimer = null;
     if (Platform.isAndroid) {
       unawaited(AndroidBridge.setDesiredConnected(false));
     }
@@ -820,6 +844,9 @@ class AppController extends ChangeNotifier {
     final attached = await (engine as AndroidCoreBackend).attachIfRunning();
     if (!attached) return false;
     status = VpnStatus.connected;
+    _autoReconnect = true;
+    _reconnectRetryTimer?.cancel();
+    _reconnectRetryTimer = null;
     lastError = null;
     noAvailableProxies = false;
     coreState = CoreState.started;
@@ -889,8 +916,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> toggleConnection() async {
-    if (isBusy) return;
-    if (status == VpnStatus.connected) {
+    // Tapping while a connection attempt (or an auto-reconnect retry) is in
+    // progress cancels it instead of being ignored.
+    if (status == VpnStatus.disconnecting) return;
+    if (status == VpnStatus.connected || status == VpnStatus.connecting) {
       await disconnect();
     } else {
       await connect();
@@ -1151,7 +1180,9 @@ class AppController extends ChangeNotifier {
       final ok = await engine.ping(timeout: const Duration(seconds: 6));
       if (!ok && status == VpnStatus.connected) {
         _scheduleRecovery(_l.errorCoreLost);
-      } else if (ok && settings.autoSelect && autoMode) {
+      } else if (ok) {
+        // The gRPC ping only proves that the core process is alive. Also make
+        // sure the selected node still answers (manual mode included).
         unawaited(_probeCurrentNodeHealth());
       }
     } finally {
@@ -1164,13 +1195,9 @@ class AppController extends ChangeNotifier {
   /// connection to a working one. This catches a dead protocol between the
   /// core's normal (60–300 s) URL-test rounds.
   Future<void> _probeCurrentNodeHealth() async {
-    if (_nodeHealthProbeRunning ||
-        !settings.autoSelect ||
-        !autoMode ||
-        status != VpnStatus.connected) {
-      return;
-    }
-    final current = _autoSelectedTag;
+    if (_nodeHealthProbeRunning || status != VpnStatus.connected) return;
+    final auto = settings.autoSelect && autoMode;
+    final current = auto ? _autoSelectedTag : displayedNode?.internalTag;
     if (current == null || !_nodeByTag.containsKey(current)) return;
     final now = DateTime.now();
     final last = _lastNodeHealthProbeAt;
@@ -1181,13 +1208,20 @@ class AppController extends ChangeNotifier {
     _lastNodeHealthProbeAt = now;
     _nodeHealthProbeRunning = true;
     try {
+      // Drop the previous result so only a fresh answer keeps the tunnel up.
+      _delays.remove(current);
       await engine.requestUrlTest([current]);
       await Future<void>.delayed(const Duration(seconds: 5));
-      if (status != VpnStatus.connected || !settings.autoSelect || !autoMode) {
-        return;
-      }
+      if (status != VpnStatus.connected) return;
       final delay = _delays[current];
       if (delay != null && delay > 0 && delay < autoBestMaxDelayMs) return;
+      final stillAuto = settings.autoSelect && autoMode;
+      if (!auto || !stillAuto) {
+        // Manual selection: the chosen node stopped answering. Rebuild the
+        // tunnel with a fresh core instead of keeping a black-holed TUN.
+        _scheduleRecovery(_l.errorCoreLost);
+        return;
+      }
       final tags = [for (final node in nodes) node.internalTag];
       try {
         await engine.requestUrlTest(tags);
@@ -1195,6 +1229,19 @@ class AppController extends ChangeNotifier {
         // The auto-best pass below can still use the previous group state.
       }
       _scheduleAutoBestSelection(delay: const Duration(seconds: 1));
+      // If no node answers the full round either, the tunnel is dead even
+      // though the core is running: reconnect from scratch.
+      await Future<void>.delayed(const Duration(seconds: 6));
+      if (status != VpnStatus.connected ||
+          !settings.autoSelect ||
+          !autoMode) {
+        return;
+      }
+      final anyAlive = nodes.any((node) {
+        final d = _delays[node.internalTag];
+        return d != null && d > 0 && d < autoBestMaxDelayMs;
+      });
+      if (!anyAlive) _scheduleRecovery(_l.errorCoreLost);
     } catch (_) {
       // Best-effort: the next watchdog tick retries.
     } finally {
@@ -1205,7 +1252,7 @@ class AppController extends ChangeNotifier {
   /// Recover after an unexpected core exit, a failed health check or a
   /// system resume.  Always serialized with user connect/disconnect actions.
   void _scheduleRecovery(String message) {
-    if (_recovering || _recoveryScheduled) return;
+    if (!_autoReconnect || _recovering || _recoveryScheduled) return;
     _recoveryScheduled = true;
     unawaited(
       _enqueue(() async {
@@ -1215,6 +1262,7 @@ class AppController extends ChangeNotifier {
         }
         _recovering = true;
         try {
+          if (!_autoReconnect) return;
           if (status == VpnStatus.disconnected && !engine.hasProcess) return;
           await _shutdownCore();
           if (status == VpnStatus.disconnected) return;
@@ -1250,8 +1298,11 @@ class AppController extends ChangeNotifier {
       await Future<void>.delayed(initialDelay);
     }
     for (var attempt = 0; attempt < 4; attempt++) {
+      if (!_autoReconnect) return;
+      if (_isOffline) break;
       if (attempt > 0) {
         await Future<void>.delayed(Duration(milliseconds: 1200 * attempt));
+        if (!_autoReconnect) return;
       }
       status = VpnStatus.connecting;
       lastError = null;
@@ -1261,13 +1312,47 @@ class AppController extends ChangeNotifier {
       } catch (_) {
         // _connect already stored the error and stopped the core.
       }
-      if (status == VpnStatus.connected) return;
+      if (status == VpnStatus.connected) {
+        _reconnectRetryTimer?.cancel();
+        _reconnectRetryTimer = null;
+        return;
+      }
+    }
+    if (status == VpnStatus.connected) return;
+    if (_autoReconnect) {
+      // Keep trying in the background: no internet or a dead server must not
+      // leave the app in a terminal error state. The retry timer is re-armed
+      // until the tunnel is back, the network changes or the user disconnects.
+      status = VpnStatus.connecting;
+      lastError = null;
+      notifyListeners();
+      _armReconnectRetry(failureMessage);
+      return;
     }
     if (status != VpnStatus.error) {
       status = VpnStatus.error;
       lastError = failureMessage;
     }
     notifyListeners();
+  }
+
+  void _armReconnectRetry(String failureMessage) {
+    if (!_autoReconnect) return;
+    _reconnectRetryTimer?.cancel();
+    _reconnectRetryTimer = Timer(const Duration(seconds: 10), () {
+      _reconnectRetryTimer = null;
+      if (!_autoReconnect) return;
+      if (status == VpnStatus.connected ||
+          status == VpnStatus.disconnecting ||
+          status == VpnStatus.disconnected) {
+        return;
+      }
+      if (_recovering || _recoveryScheduled) {
+        _armReconnectRetry(failureMessage);
+        return;
+      }
+      _scheduleRecovery(failureMessage);
+    });
   }
 
   /// Called from the Windows runner on WM_POWERBROADCAST (resume from sleep).
@@ -2566,6 +2651,9 @@ class AppController extends ChangeNotifier {
     _trafficFirstTimer = null;
     _watchdogTimer?.cancel();
     _watchdogTimer = null;
+    _reconnectRetryTimer?.cancel();
+    _reconnectRetryTimer = null;
+    _autoReconnect = false;
     _pingStateTimer?.cancel();
     _pingStateTimer = null;
     _qualityTimer?.cancel();

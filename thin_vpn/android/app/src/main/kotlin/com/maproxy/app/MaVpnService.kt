@@ -48,6 +48,7 @@ class MaVpnService : VpnService() {
         const val NOTIF_ID = 1
         const val ACTION_START = "com.maproxy.app.action.START"
         const val ACTION_STOP = "com.maproxy.app.action.STOP"
+        const val ACTION_AUTO_START = "com.maproxy.app.action.AUTO_START"
 
         const val PREFS = "maproxy_vpn"
         const val PREF_PER_APP_ENABLED = "per_app_enabled"
@@ -106,9 +107,11 @@ class MaVpnService : VpnService() {
             MaProxyPlugin.ensureBackgroundSession(applicationContext)
         }
         // The VPN stays up as long as this foreground service lives; the app process holds the
-        // in-process core. START_NOT_STICKY: a process kill ends the tunnel consistently (the
-        // UI then shows disconnected) instead of resurrecting a service without a core.
-        return START_NOT_STICKY
+        // in-process core. START_STICKY lets the OS restart the service after an unexpected
+        // process kill; the null-intent start is treated like a system start and brings up a
+        // fresh headless session, which is the app-level auto-reconnect without Always-on VPN.
+        // An explicit Disconnect or system revoke calls stopSelf(), so it is not restarted.
+        return START_STICKY
     }
 
     override fun onRevoke() {
