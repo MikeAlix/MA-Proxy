@@ -98,6 +98,25 @@ class SettingsPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Divider(height: 1, color: AppColors.border(dark)),
                     ),
+                    if (android) ...[
+                      _ResilienceSwitchRow(
+                        icon: Icons.signal_cellular_alt_rounded,
+                        title: l.settingsMobileProfile,
+                        subtitle: l.settingsMobileProfileSubtitle,
+                        value: settings.mobileProfile,
+                        onChanged: (value) => runUiAction(
+                          context,
+                          () => controller.setMobileProfile(value),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Divider(
+                          height: 1,
+                          color: AppColors.border(dark),
+                        ),
+                      ),
+                    ],
                     _NavRow(
                       icon: Icons.sync_rounded,
                       title: l.settingsAutoUpdate,
@@ -519,22 +538,6 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              if (android) ...[
-                const SizedBox(height: 20),
-                _SectionTitle(l.settingsAdvanced),
-                SectionCard(
-                  padding: EdgeInsets.zero,
-                  child: _NavRow(
-                    icon: Icons.tune_rounded,
-                    title: l.settingsAdvanced,
-                    subtitle: l.settingsAdvancedSubtitle,
-                    onTap: () => showAdvancedSettingsDialog(
-                      context,
-                      controller,
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: 20),
               _SectionTitle(l.settingsAbout),
               SectionCard(
@@ -2096,56 +2099,6 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
           ),
         ],
       ),
-    );
-  }
-}
-
-Future<void> showAdvancedSettingsDialog(
-  BuildContext context,
-  AppController controller,
-) async {
-  await showDialog<void>(
-    context: context,
-    builder: (_) => _AdvancedSettingsDialog(controller: controller),
-  );
-}
-
-class _AdvancedSettingsDialog extends StatelessWidget {
-  const _AdvancedSettingsDialog({required this.controller});
-
-  final AppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final l = L.of(context);
-        final settings = controller.settings;
-        return AlertDialog(
-          title: Text(l.settingsAdvanced),
-          contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          content: SizedBox(
-            width: 430,
-            child: _ResilienceSwitchRow(
-              icon: Icons.signal_cellular_alt_rounded,
-              title: l.settingsMobileProfile,
-              subtitle: l.settingsMobileProfileSubtitle,
-              value: settings.mobileProfile,
-              onChanged: (value) => runUiAction(
-                context,
-                () => controller.setMobileProfile(value),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.close),
-            ),
-          ],
-        );
-      },
     );
   }
 }
