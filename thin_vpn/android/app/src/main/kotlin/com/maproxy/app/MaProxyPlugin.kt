@@ -983,11 +983,6 @@ class MaProxyPlugin :
             ?: "MA Proxy Private update"
         return runCatching {
             val dm = c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val dir = c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            if (dir != null) {
-                val old = File(dir, fileName)
-                if (old.exists()) old.delete()
-            }
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle(title)
                 .setDescription(fileName)
@@ -997,11 +992,26 @@ class MaProxyPlugin :
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
-                .setDestinationInExternalFilesDir(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Android 10+: scoped storage lets DownloadManager write the
+                // APK directly to the public Downloads folder, where it is
+                // visible in My Files without extra storage permissions.
+                request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    fileName,
+                )
+            } else {
+                val dir = c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                if (dir != null) {
+                    val old = File(dir, fileName)
+                    if (old.exists()) old.delete()
+                }
+                request.setDestinationInExternalFilesDir(
                     c,
                     Environment.DIRECTORY_DOWNLOADS,
                     fileName,
                 )
+            }
             request.addRequestHeader("User-Agent", "MAProxy/1.0")
             dm.enqueue(request)
             true
