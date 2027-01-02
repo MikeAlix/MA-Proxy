@@ -99,25 +99,11 @@ String buildHiddifySettingsJson(AppSettings app) {
     'find-process': !android && perApp,
   };
 
-  final tricks = <String, dynamic>{};
-  if (app.tlsFragment) {
-    tricks['enable-fragment'] = true;
-    tricks['fragment-size'] = app.tlsFragmentSize;
-    tricks['fragment-sleep'] = app.tlsFragmentSleep;
-  }
-  if (app.tlsFragment || app.tlsSpoofEnabled) {
-    tricks['mixed-sni-case'] = app.tlsMixedSniCase;
-  }
-  if (app.tlsSpoofEnabled && app.tlsSpoofSni.trim().isNotEmpty) {
-    tricks['spoof-sni'] = app.tlsSpoofSni.trim();
-    tricks['spoof-method'] = app.tlsSpoofMethod;
-    if (app.tlsSpoofMethod == 'fake-ttl') {
-      tricks['spoof-ttl'] = app.tlsSpoofTtl;
-    }
-  }
-  if (tricks.isNotEmpty) {
-    settings['tls-tricks'] = tricks;
-  }
+  // TLS fragmentation / mixed-case SNI / SNI spoofing made VLESS worse and
+  // did nothing useful for other protocols on this deployment. They are
+  // deliberately not emitted any more; no UI or saved setting may re-enable
+  // them. The fields remain in AppSettings only for old settings-file
+  // compatibility and are always false.
 
   if (!android && perApp) {
     settings['route-rule'] = _buildPerAppRoutes(

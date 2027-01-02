@@ -109,6 +109,16 @@ class SettingsPage extends StatelessWidget {
                       child: Divider(height: 1, color: AppColors.border(dark)),
                     ),
                     _NavRow(
+                      icon: Icons.link_rounded,
+                      title: l.settingsRussianTestUrl,
+                      subtitle: settings.normalizedTestUrl,
+                      onTap: () => _editTestUrl(context, controller, l),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Divider(height: 1, color: AppColors.border(dark)),
+                    ),
+                    _NavRow(
                       icon: Icons.monitor_heart_rounded,
                       title: l.settingsDiagnostics,
                       subtitle: l.settingsDiagnosticsSubtitle,
@@ -509,20 +519,22 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              _SectionTitle(l.settingsAdvanced),
-              SectionCard(
-                padding: EdgeInsets.zero,
-                child: _NavRow(
-                  icon: Icons.tune_rounded,
-                  title: l.settingsAdvanced,
-                  subtitle: l.settingsAdvancedSubtitle,
-                  onTap: () => showAdvancedSettingsDialog(
-                    context,
-                    controller,
+              if (android) ...[
+                const SizedBox(height: 20),
+                _SectionTitle(l.settingsAdvanced),
+                SectionCard(
+                  padding: EdgeInsets.zero,
+                  child: _NavRow(
+                    icon: Icons.tune_rounded,
+                    title: l.settingsAdvanced,
+                    subtitle: l.settingsAdvancedSubtitle,
+                    onTap: () => showAdvancedSettingsDialog(
+                      context,
+                      controller,
+                    ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 20),
               _SectionTitle(l.settingsAbout),
               SectionCard(
@@ -2088,15 +2100,6 @@ class _AndroidPerAppTileState extends State<_AndroidPerAppTile> {
   }
 }
 
-String _tlsAdvancedSummary(L l, AppSettings s) {
-  final parts = <String>[];
-  if (s.tlsFragment) {
-    parts.add('Frag ${s.tlsFragmentSize} / ${s.tlsFragmentSleep}');
-  }
-  if (s.tlsSpoofEnabled) parts.add('Spoof ${s.tlsSpoofMethod}');
-  return parts.isEmpty ? l.settingsTlsAdvancedSubtitle : parts.join(' · ');
-}
-
 Future<void> showAdvancedSettingsDialog(
   BuildContext context,
   AppController controller,
@@ -2118,16 +2121,13 @@ class _AdvancedSettingsDialog extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         final l = L.of(context);
-        final dark = Theme.of(context).brightness == Brightness.dark;
         final settings = controller.settings;
-        final divider = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Divider(height: 1, color: AppColors.border(dark)),
-        );
-        final rows = <Widget>[];
-        if (controller.isAndroid) {
-          rows.add(
-            _ResilienceSwitchRow(
+        return AlertDialog(
+          title: Text(l.settingsAdvanced),
+          contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          content: SizedBox(
+            width: 430,
+            child: _ResilienceSwitchRow(
               icon: Icons.signal_cellular_alt_rounded,
               title: l.settingsMobileProfile,
               subtitle: l.settingsMobileProfileSubtitle,
@@ -2136,45 +2136,6 @@ class _AdvancedSettingsDialog extends StatelessWidget {
                 context,
                 () => controller.setMobileProfile(value),
               ),
-            ),
-          );
-          rows.add(divider);
-        }
-        rows.add(
-          _ResilienceSwitchRow(
-            icon: Icons.segment_rounded,
-            title: l.settingsTlsFragment,
-            subtitle: l.settingsTlsFragmentSubtitle,
-            value: settings.tlsFragment,
-            onChanged: (value) =>
-                runUiAction(context, () => controller.setTlsFragment(value)),
-          ),
-        );
-        rows.add(divider);
-        rows.add(
-          _NavRow(
-            icon: Icons.link_rounded,
-            title: l.settingsRussianTestUrl,
-            subtitle: settings.normalizedTestUrl,
-            onTap: () => _editTestUrl(context, controller, l),
-          ),
-        );
-        rows.add(divider);
-        rows.add(
-          _NavRow(
-            icon: Icons.enhanced_encryption_rounded,
-            title: l.settingsTlsAdvanced,
-            subtitle: _tlsAdvancedSummary(l, settings),
-            onTap: () => showTlsAdvancedDialog(context, controller),
-          ),
-        );
-        return AlertDialog(
-          title: Text(l.settingsAdvanced),
-          contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          content: SizedBox(
-            width: 430,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: rows),
             ),
           ),
           actions: [

@@ -287,8 +287,8 @@ class L {
   String get settingsAdvanced =>
       _t('Дополнительные настройки', 'Advanced settings');
   String get settingsAdvancedSubtitle => _t(
-    'Мобильный профиль, TLS-фрагментация, адрес проверки и TLS-параметры',
-    'Mobile profile, TLS fragmentation, test address and TLS parameters',
+    'Мобильный профиль',
+    'Mobile profile',
   );
   String get settingsMobileProfile => _t('Мобильный профиль', 'Mobile profile');
   String get settingsMobileProfileSubtitle => _t(

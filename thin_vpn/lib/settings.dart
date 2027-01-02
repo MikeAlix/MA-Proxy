@@ -52,10 +52,10 @@ class AppSettings {
     this.mobileProfile = true,
     this.russianTestUrl = kDefaultRussianTestUrl,
     this.russianTestUrlExplicit = false,
-    this.tlsFragment = true,
+    this.tlsFragment = false,
     this.tlsFragmentSize = '10-100',
     this.tlsFragmentSleep = '50-200',
-    this.tlsMixedSniCase = true,
+    this.tlsMixedSniCase = false,
     this.tlsSpoofEnabled = false,
     this.tlsSpoofSni = 'www.google.com',
     this.tlsSpoofMethod = 'wrong-sequence',
@@ -246,7 +246,6 @@ class AppSettings {
     final updateMinutes = rawUpdate is num
         ? rawUpdate.toInt()
         : int.tryParse(rawUpdate?.toString() ?? '') ?? 60;
-    final fragment = json['tlsFragment'] == true;
     final spoofMethod = json['tlsSpoofMethod']?.toString();
     final spoofTtlRaw = json['tlsSpoofTtl'];
     final spoofTtl = spoofTtlRaw is num
@@ -290,7 +289,9 @@ class AppSettings {
       mobileProfile: json['mobileProfile'] != false,
       russianTestUrl: _migrateRussianTestUrl(json),
       russianTestUrlExplicit: json['russianTestUrlExplicit'] == true,
-      tlsFragment: json['tlsFragment'] != false,
+      // Retired: advanced TLS tricks were removed from the UI and are never
+      // applied again. Keep parsing the old fields, but always disable them.
+      tlsFragment: false,
       tlsFragmentSize: normalizeRange(
         json['tlsFragmentSize']?.toString(),
         '10-100',
@@ -301,11 +302,8 @@ class AppSettings {
         '50-200',
         max: 60000,
       ),
-      // Older settings enabled mixed-case SNI together with fragmentation.
-      tlsMixedSniCase: json.containsKey('tlsMixedSniCase')
-          ? json['tlsMixedSniCase'] == true
-          : fragment,
-      tlsSpoofEnabled: json['tlsSpoofEnabled'] == true,
+      tlsMixedSniCase: false,
+      tlsSpoofEnabled: false,
       tlsSpoofSni: spoofSni.isEmpty ? 'www.google.com' : spoofSni,
       tlsSpoofMethod: spoofMethods.contains(spoofMethod)
           ? spoofMethod!
